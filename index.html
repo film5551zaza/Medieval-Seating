@@ -1,0 +1,3817 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Is This Throne Taken? — ศึกจัดโต๊ะเสวยยุคกลาง</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Kanit:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --paper-bg: #ebe0c6;
+      --paper-dot: #d9ccb0;
+      --mint: #77a99a;
+      --mint-light: #8ab8a8;
+      --mint-dark: #5c8a7c;
+      --cream: #f4ecd8;
+      --cream-warm: #efe4c8;
+      --ink: #2d3142;
+      --gold: #eab308;
+      --gold-soft: #f5d15b;
+      --ok: #22c55e;
+      --bad: #ef4444;
+      --shadow-solid: 0 5px 0 rgba(45, 49, 66, 0.32), 0 10px 20px rgba(45, 49, 66, 0.22);
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--paper-bg);
+      background-image: radial-gradient(var(--paper-dot) 1.5px, transparent 1.5px);
+      background-size: 16px 16px;
+      font-family: 'Kanit', system-ui, -apple-system, sans-serif;
+      color: var(--ink);
+    }
+
+    #stage-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 1;
+      cursor: default;
+    }
+    #stage-canvas.hover-interactive { cursor: pointer; }
+    #stage-canvas.dragging-char { cursor: grabbing; }
+
+    #floating-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      overflow: hidden;
+    }
+
+    /* Vintage Mint Buttons & Top HUD */
+    #game-hud {
+      display: none;
+    }
+    #game-hud.active {
+      display: block;
+    }
+
+    #top-left-controls {
+      position: fixed;
+      top: 14px;
+      left: 16px;
+      z-index: 25;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .circle-mint-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 3px solid var(--ink);
+      background: var(--mint);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 16px;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 0 rgba(45, 49, 66, 0.35);
+      transition: transform 0.1s ease, filter 0.12s ease;
+    }
+    .circle-mint-btn:hover { transform: translateY(-2px); filter: brightness(1.06); }
+    .circle-mint-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(45, 49, 66, 0.35); }
+    .circle-mint-btn.sub {
+      width: 38px;
+      height: 38px;
+      font-size: 15px;
+      background: var(--cream);
+    }
+
+    /* Top Center Trapezoid Wave Progress Bar (Matches Reference Image!) */
+    #top-wave-bar {
+      position: fixed;
+      top: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 25;
+      background: var(--mint);
+      border: 3px solid var(--ink);
+      border-top: none;
+      border-radius: 0 0 18px 18px;
+      padding: 8px 24px 10px;
+      box-shadow: 0 5px 0 rgba(45, 49, 66, 0.25);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      min-width: 210px;
+    }
+
+    .wave-bar-title {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #1e293b;
+      letter-spacing: 0.2px;
+      white-space: nowrap;
+    }
+
+    .wave-dots-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .wave-dot-wrap {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .wave-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      border: 2.2px solid var(--ink);
+      background: #cfe3dc;
+      transition: transform 0.2s ease, background 0.2s ease;
+    }
+    .wave-dot.done { background: var(--ink); }
+    .wave-dot.current { background: var(--ink); transform: scale(1.22); }
+
+    .wave-pointer-tri {
+      width: 0;
+      height: 0;
+      border-left: 5px solid transparent;
+      border-right: 5px solid transparent;
+      border-bottom: 6px solid var(--ink);
+      margin-top: 2px;
+      opacity: 0;
+    }
+    .wave-dot-wrap.current .wave-pointer-tri { opacity: 1; }
+
+    .wave-connector {
+      width: 26px;
+      border-top: 2.5px dotted var(--ink);
+      opacity: 0.65;
+      margin-bottom: 6px;
+    }
+
+    /* Bottom-Left Tilted Mint Guest Info Card (Matches Reference Image!) */
+    #guest-info-card {
+      position: fixed;
+      bottom: 16px;
+      left: 20px;
+      z-index: 26;
+      width: min(335px, 52vw);
+      background: var(--mint-light);
+      border: 3px solid var(--ink);
+      border-radius: 12px;
+      padding: 12px 15px 14px;
+      box-shadow: -6px 7px 0 var(--cream), -6px 7px 0 3px var(--ink), 0 12px 24px rgba(45, 49, 66, 0.28);
+      transform: rotate(-2.2deg);
+      transform-origin: bottom left;
+      transition: opacity 0.16s ease, transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1);
+      pointer-events: none;
+    }
+    #guest-info-card.hidden {
+      opacity: 0;
+      transform: rotate(-4deg) translateY(24px) scale(0.95);
+    }
+
+    .card-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      padding-bottom: 6px;
+      margin-bottom: 8px;
+      border-bottom: 2px solid var(--ink);
+    }
+    .card-char-name {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+    .card-char-role {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #243832;
+    }
+    .card-rules {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .card-rule-line {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13.5px;
+      font-weight: 500;
+      color: var(--ink);
+      line-height: 1.25;
+    }
+    .rule-circle {
+      width: 17px;
+      height: 17px;
+      border-radius: 50%;
+      border: 2.2px solid var(--ink);
+      background: transparent;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 800;
+    }
+    .rule-circle.satisfied {
+      background: #4ade80;
+      color: #052e16;
+    }
+    .rule-circle.violated {
+      background: #f87171;
+      color: #ffffff;
+    }
+
+    /* Bottom-Right Spiral Notepad (Matches Reference Image!) */
+    #spiral-notepad {
+      position: fixed;
+      bottom: 14px;
+      right: 22px;
+      z-index: 26;
+      width: 196px;
+      background: #d8dcc7;
+      border: 3px solid var(--ink);
+      border-radius: 10px 10px 14px 14px;
+      padding: 20px 14px 14px;
+      box-shadow: 4px 5px 0 var(--cream), 4px 5px 0 3px var(--ink), 0 12px 24px rgba(45, 49, 66, 0.28);
+      transform: rotate(3.2deg);
+      transform-origin: bottom right;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+    #spiral-notepad.hidden-in-cutscene {
+      opacity: 0;
+      pointer-events: none;
+      transform: rotate(5deg) translateY(25px);
+    }
+
+    .spiral-rings {
+      position: absolute;
+      top: -11px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      justify-content: space-between;
+      pointer-events: none;
+    }
+    .spiral-ring {
+      width: 11px;
+      height: 19px;
+      border: 3px solid var(--ink);
+      border-bottom: none;
+      border-radius: 8px 8px 0 0;
+      background: transparent;
+      position: relative;
+    }
+    .spiral-ring::after {
+      content: '';
+      position: absolute;
+      bottom: -4px;
+      left: -2px;
+      width: 7px;
+      height: 5px;
+      border-radius: 50%;
+      background: var(--ink);
+    }
+
+    #btn-confirm-wave {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 2.5px solid var(--ink);
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.15s ease;
+      background: #9fa399;
+      color: #4b5046;
+      box-shadow: 0 3px 0 rgba(45, 49, 66, 0.28);
+    }
+    #btn-confirm-wave:disabled {
+      cursor: not-allowed;
+      opacity: 0.78;
+    }
+    #btn-confirm-wave:not(:disabled) {
+      background: var(--mint);
+      color: var(--ink);
+      animation: pulseConfirm 1.25s ease-in-out infinite;
+    }
+    #btn-confirm-wave.perfect-ready:not(:disabled) {
+      background: #6ee7b7;
+      color: #064e3b;
+    }
+    @keyframes pulseConfirm {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.04); }
+    }
+
+    .notepad-score-strip {
+      position: relative;
+      width: 100%;
+      background: var(--cream);
+      border: 2px solid var(--ink);
+      border-radius: 7px;
+      padding: 6px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--ink);
+      letter-spacing: 0.5px;
+    }
+    .notepad-thumb {
+      position: absolute;
+      left: -10px;
+      bottom: -6px;
+      font-size: 21px;
+      filter: drop-shadow(1px 2px 0 var(--ink));
+      transform: rotate(-10deg);
+    }
+    .notepad-star {
+      position: absolute;
+      right: -8px;
+      top: -8px;
+      font-size: 20px;
+      filter: drop-shadow(1px 2px 0 var(--ink));
+      transform: rotate(10deg);
+    }
+
+    /* Floating Speech & Chatter Bubbles */
+    .comic-wrap {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      pointer-events: none;
+      z-index: 15;
+    }
+
+    .speech-bubble-2d {
+      position: relative;
+      background: #ffffff;
+      color: var(--ink);
+      border: 3px solid var(--ink);
+      border-radius: 18px;
+      padding: 8px 13px;
+      min-width: 150px;
+      max-width: 245px;
+      box-shadow: var(--shadow-solid);
+      margin-bottom: 8px;
+      font-size: 12.5px;
+      font-weight: 500;
+      line-height: 1.34;
+      text-align: center;
+      animation: bubblePop 0.18s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .speech-bubble-2d::after {
+      content: '';
+      position: absolute;
+      bottom: -11px;
+      left: 50%;
+      transform: translateX(-50%);
+      border-width: 11px 9px 0 9px;
+      border-style: solid;
+      border-color: var(--ink) transparent transparent transparent;
+    }
+    .speech-bubble-2d::before {
+      content: '';
+      position: absolute;
+      bottom: -7px;
+      left: 50%;
+      transform: translateX(-50%);
+      border-width: 9px 7px 0 7px;
+      border-style: solid;
+      border-color: #ffffff transparent transparent transparent;
+      z-index: 1;
+    }
+
+    .chatter-pill {
+      position: relative;
+      background: var(--cream);
+      color: var(--ink);
+      border: 2.5px solid var(--ink);
+      border-radius: 14px;
+      padding: 4px 10px;
+      font-size: 11.5px;
+      font-weight: 600;
+      white-space: nowrap;
+      box-shadow: 0 3px 0 rgba(45, 49, 66, 0.25);
+      margin-bottom: 6px;
+      animation: bubblePop 0.2s ease;
+    }
+
+    @keyframes bubblePop {
+      from { opacity: 0; transform: scale(0.84) translateY(8px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    /* Cutscene Dialogue Bar */
+    #cutscene-bar {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 35;
+      width: min(92vw, 600px);
+      background: var(--cream);
+      border: 3.5px solid var(--ink);
+      border-radius: 20px;
+      padding: 12px 16px;
+      box-shadow: var(--shadow-solid);
+      display: none;
+      align-items: center;
+      gap: 13px;
+      animation: bubblePop 0.2s ease;
+    }
+    #cutscene-bar.open { display: flex; }
+
+    .cutscene-portrait {
+      width: 50px;
+      height: 50px;
+      border-radius: 14px;
+      border: 2.5px solid var(--ink);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 27px;
+      flex-shrink: 0;
+    }
+    .cutscene-body { flex: 1; }
+    .cutscene-name { font-size: 13.5px; font-weight: 700; color: #9a3412; margin-bottom: 2px; }
+    .cutscene-text { font-size: 14px; font-weight: 500; color: var(--ink); line-height: 1.38; }
+    .cutscene-actions { display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; }
+
+    /* Generic Vintage Buttons */
+    .btn {
+      appearance: none;
+      border: 2.5px solid var(--ink);
+      background: var(--cream);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 700;
+      padding: 8px 15px;
+      border-radius: 13px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      box-shadow: 0 4px 0 rgba(45, 49, 66, 0.32);
+      transition: transform 0.1s ease, filter 0.12s ease;
+    }
+    .btn:hover:not(:disabled) { transform: translateY(-2px); filter: brightness(1.04); }
+    .btn:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 rgba(45, 49, 66, 0.32); }
+    .btn-mint { background: var(--mint); color: var(--ink); }
+    .btn-gold { background: var(--gold-soft); color: var(--ink); }
+    .btn-danger { background: #fca5a5; color: #7f1d1d; }
+
+    #toast-banner {
+      position: fixed;
+      top: 72px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      z-index: 45;
+      background: var(--cream);
+      border: 2.5px solid var(--ink);
+      color: var(--ink);
+      padding: 7px 18px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: var(--shadow-solid);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      text-align: center;
+      max-width: min(90vw, 560px);
+    }
+    #toast-banner.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* Intro & Main Menu Overlays */
+    .screen-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      pointer-events: auto;
+    }
+    .screen-overlay.open { display: flex; }
+
+    #intro-overlay {
+      background: rgba(34, 28, 38, 0.28);
+    }
+    .intro-card {
+      margin-top: auto;
+      margin-bottom: 34px;
+      background: var(--cream);
+      border: 3.5px solid var(--ink);
+      border-radius: 22px;
+      padding: 16px 24px;
+      box-shadow: var(--shadow-solid);
+      text-align: center;
+      max-width: min(92vw, 520px);
+      animation: bubblePop 0.3s ease;
+    }
+
+    #menu-overlay {
+      background: rgba(235, 224, 198, 0.25);
+      backdrop-filter: blur(2px);
+    }
+
+    .title-logo-box {
+      background: var(--mint);
+      border: 4px solid var(--ink);
+      border-radius: 26px;
+      padding: 18px 34px;
+      box-shadow: 0 8px 0 var(--cream), 0 8px 0 4px var(--ink), 0 16px 32px rgba(45,49,66,0.3);
+      text-align: center;
+      margin-bottom: 22px;
+      transform: rotate(-1.5deg);
+    }
+    .title-logo-en {
+      font-family: 'Fredoka', 'Kanit', sans-serif;
+      font-size: clamp(24px, 4.5vw, 40px);
+      font-weight: 700;
+      color: var(--cream);
+      text-shadow: 2px 3px 0 var(--ink), -1px -1px 0 var(--ink), 1px -1px 0 var(--ink), -1px 1px 0 var(--ink);
+      line-height: 1.1;
+    }
+    .title-logo-th {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--ink);
+      margin-top: 4px;
+    }
+
+    .menu-btn-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+      width: min(300px, 84vw);
+    }
+    .menu-btn-stack .btn {
+      font-size: 16px;
+      padding: 11px 18px;
+      border-radius: 16px;
+    }
+
+    /* Modals (Map, Pause, Settings, Credits, Victory) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: rgba(45, 49, 66, 0.62);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+
+    .modal-box {
+      width: min(560px, 95vw);
+      background: var(--cream);
+      border: 3.5px solid var(--ink);
+      border-radius: 24px;
+      padding: 22px;
+      box-shadow: var(--shadow-solid);
+      text-align: center;
+      color: var(--ink);
+      animation: bubblePop 0.22s ease;
+    }
+    .modal-box h2 { margin: 4px 0 10px; font-size: 22px; }
+    .modal-box p { margin: 0 0 14px; font-size: 14px; line-height: 1.48; color: #4a5063; }
+
+    .kingdom-map-board {
+      background: linear-gradient(180deg, #b5c9b8 0%, #dcd2b6 100%);
+      border: 3px solid var(--ink);
+      border-radius: 18px;
+      padding: 12px;
+      margin: 10px 0 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      max-height: 54vh;
+      overflow-y: auto;
+    }
+    .map-node {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 14px;
+      border-radius: 14px;
+      background: var(--cream);
+      border: 2.5px solid var(--ink);
+      text-align: left;
+      cursor: pointer;
+      box-shadow: 0 3px 0 rgba(45,49,66,0.22);
+      transition: transform 0.12s ease, background 0.12s ease;
+    }
+    .map-node:hover:not(.locked) { transform: translateY(-2px); background: #fff9eb; }
+    .map-node.current { background: var(--mint-light); }
+    .map-node.locked { opacity: 0.55; background: #d5cfc2; cursor: not-allowed; }
+
+    .setting-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: #e6dcc2;
+      border: 2px solid var(--ink);
+      border-radius: 12px;
+      padding: 10px 14px;
+      margin-bottom: 10px;
+      font-weight: 600;
+      font-size: 14px;
+    }
+    .setting-row input[type="range"] {
+      accent-color: var(--mint-dark);
+      width: 140px;
+      cursor: pointer;
+    }
+
+    .stats-row { display: flex; justify-content: center; gap: 12px; margin-bottom: 16px; }
+    .stat-box {
+      background: #e6dcc2;
+      border: 2.5px solid var(--ink);
+      border-radius: 14px;
+      padding: 8px 14px;
+      min-width: 105px;
+    }
+    .stat-val { font-size: 19px; font-weight: 800; color: #166534; }
+    .stat-lbl { font-size: 11px; font-weight: 600; color: #4a5063; }
+
+    @media (max-width: 720px) {
+      #guest-info-card { width: min(260px, 56vw); left: 10px; bottom: 10px; padding: 9px 11px; }
+      #spiral-notepad { width: 156px; right: 10px; bottom: 10px; padding: 16px 10px 10px; }
+      #top-wave-bar { min-width: 170px; padding: 6px 14px 8px; }
+      #cutscene-bar { flex-direction: column; align-items: stretch; gap: 8px; }
+      .cutscene-actions { flex-direction: row; justify-content: flex-end; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="stage-canvas"></canvas>
+  <div id="floating-layer"></div>
+  <div id="toast-banner"></div>
+
+  <!-- 1. Animated Intro Overlay -->
+  <div id="intro-overlay" class="screen-overlay">
+    <div class="intro-card">
+      <div style="font-size:16px; font-weight:700; margin-bottom:4px;">🏰 อาณาจักรคาเมล็อต — ภารกิจจัดโต๊ะเสวย!</div>
+      <div style="font-size:13.5px; color:#4a5063; margin-bottom:12px;">
+        ปิปปิน พ่อบ้านตัวตลกฝึกหัดกำลังมุ่งหน้าสู่ท้องพระโรงเพื่อพิสูจน์ฝีมือการจัดที่นั่ง!
+      </div>
+      <button class="btn btn-mint" id="btn-skip-intro">▶ เข้าสู่เมนูหลัก</button>
+    </div>
+  </div>
+
+  <!-- 2. Main Menu Screen Overlay -->
+  <div id="menu-overlay" class="screen-overlay">
+    <div class="title-logo-box">
+      <div class="title-logo-en">IS THIS THRONE TAKEN?</div>
+      <div class="title-logo-th">👑 ศึกจัดโต๊ะเสวยยุคกลาง 👑</div>
+    </div>
+    <div class="menu-btn-stack">
+      <button class="btn btn-mint" id="btn-menu-start">▶ เริ่มเกม</button>
+      <button class="btn btn-gold" id="btn-menu-levels">🗺️ เลือกฉาก (5 สถานที่)</button>
+      <button class="btn" id="btn-menu-settings">⚙️ ตั้งค่า</button>
+      <button class="btn" id="btn-menu-credits">👑 เครดิต</button>
+    </div>
+  </div>
+
+  <!-- 3. Active Gameplay HUD (Exact Layout from Reference Image!) -->
+  <div id="game-hud">
+    <!-- Top Left: Mint Pause Button + Hint & Map -->
+    <div id="top-left-controls">
+      <button class="circle-mint-btn" id="btn-pause" title="หยุดเกม (ESC)">II</button>
+      <button class="circle-mint-btn sub" id="btn-hint" title="ขอคำใบ้">💡</button>
+      <button class="circle-mint-btn sub" id="btn-map" title="แผนที่เลือกฉาก">🗺️</button>
+    </div>
+
+    <!-- Top Center: Mint Trapezoid Wave Progress Dots -->
+    <div id="top-wave-bar">
+      <div class="wave-bar-title" id="hud-venue-name">ห้องเสวยส่วนพระองค์</div>
+      <div class="wave-dots-row" id="wave-dots-row"></div>
+    </div>
+
+    <!-- Bottom Left: Tilted Mint Guest Info Card -->
+    <div id="guest-info-card" class="hidden">
+      <div class="card-header">
+        <span class="card-char-name" id="card-char-name">ชื่อตัวละคร</span>
+        <span class="card-char-role" id="card-char-role">บทบาท</span>
+      </div>
+      <div class="card-rules" id="card-rules-list"></div>
+    </div>
+
+    <!-- Bottom Right: Spiral Notepad (Confirm Button + Thumbs-Up Score) -->
+    <div id="spiral-notepad">
+      <div class="spiral-rings">
+        <div class="spiral-ring"></div><div class="spiral-ring"></div><div class="spiral-ring"></div>
+        <div class="spiral-ring"></div><div class="spiral-ring"></div><div class="spiral-ring"></div>
+        <div class="spiral-ring"></div><div class="spiral-ring"></div>
+      </div>
+      <button id="btn-confirm-wave" disabled>ยืนยัน</button>
+      <div class="notepad-score-strip">
+        <span class="notepad-thumb">👍</span>
+        <span id="notepad-score-text">0 / 9</span>
+        <span class="notepad-star">⭐</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Animated Cutscene Dialogue Bar -->
+  <div id="cutscene-bar">
+    <div class="cutscene-portrait" id="cutscene-portrait" style="background:#d95b5b;">🃏</div>
+    <div class="cutscene-body">
+      <div class="cutscene-name" id="cutscene-name">ปิปปิน</div>
+      <div class="cutscene-text" id="cutscene-text">...</div>
+    </div>
+    <div class="cutscene-actions">
+      <button class="btn btn-gold" id="btn-cutscene-next">ถัดไป ▶</button>
+      <button class="btn" id="btn-cutscene-skip" style="font-size:11.5px; padding:4px 10px;">ข้ามคัตซีน ⏭</button>
+    </div>
+  </div>
+
+  <!-- Pause Modal -->
+  <div class="modal-backdrop" id="pause-modal">
+    <div class="modal-box" style="width:min(380px, 92vw);">
+      <h2>⏸ หยุดเกมชั่วคราว</h2>
+      <p>พักจิบชาก่อนจัดโต๊ะเสวยต่อไหม?</p>
+      <div class="menu-btn-stack" style="width:100%;">
+        <button class="btn btn-mint" id="btn-pause-resume">▶ เล่นต่อ</button>
+        <button class="btn btn-gold" id="btn-pause-restart">🔄 เริ่มด่านนี้ใหม่</button>
+        <button class="btn" id="btn-pause-story">🎬 ดูคัตซีนซ้ำ</button>
+        <button class="btn" id="btn-pause-settings">⚙️ ตั้งค่า</button>
+        <button class="btn" id="btn-pause-menu">🏠 กลับหน้าเมนูหลัก</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Kingdom Map Modal -->
+  <div class="modal-backdrop" id="map-modal">
+    <div class="modal-box">
+      <h2>🗺️ แผนที่สถานที่จัดเลี้ยงทั้ง 5 แห่ง</h2>
+      <p>แต่ละสถานที่มาพร้อมรูปทรงโต๊ะและการตกแต่งเฉพาะตัว ช่วยปิปปินจัดโต๊ะให้สมบูรณ์แบบ!</p>
+      <div class="kingdom-map-board" id="kingdom-map-list"></div>
+      <button class="btn" id="btn-close-map">ปิดแผนที่</button>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div class="modal-backdrop" id="settings-modal">
+    <div class="modal-box" style="width:min(440px, 94vw);">
+      <h2>⚙️ ตั้งค่าเกม</h2>
+      <div class="setting-row">
+        <span>🎵 เสียงดนตรี (BGM)</span>
+        <input type="range" id="set-bgm-vol" min="0" max="100" value="60" />
+      </div>
+      <div class="setting-row">
+        <span>🔔 เสียงเอฟเฟกต์ (SFX)</span>
+        <input type="range" id="set-sfx-vol" min="0" max="100" value="80" />
+      </div>
+      <div class="setting-row">
+        <span>⚡ ความเร็วแอนิเมชัน</span>
+        <select id="set-anim-speed" style="font-family:inherit; padding:4px 8px; border-radius:8px; border:2px solid var(--ink);">
+          <option value="1">ปกติ (1.0x)</option>
+          <option value="1.5">เร็ว (1.5x)</option>
+        </select>
+      </div>
+      <div style="display:flex; gap:10px; justify-content:center; margin-top:12px;">
+        <button class="btn btn-danger" id="btn-reset-save">🗑️ ล้างข้อมูลเซฟ</button>
+        <button class="btn btn-mint" id="btn-close-settings">บันทึก & ปิด</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Credits Modal -->
+  <div class="modal-backdrop" id="credits-modal">
+    <div class="modal-box" style="width:min(480px, 94vw);">
+      <h2>👑 เครดิตผู้พัฒนา</h2>
+      <p><strong>Is This Throne Taken? (ศึกจัดโต๊ะเสวยยุคกลาง)</strong></p>
+      <div style="text-align:left; background:#e6dcc2; border:2.5px solid var(--ink); border-radius:14px; padding:12px 16px; margin-bottom:14px; font-size:13.5px; line-height:1.6;">
+        <div>👑 <strong>Argon (อากอน)</strong> — หัวหน้าทีมวางแผน & กำกับระบบ</div>
+        <div>⚫ <strong>Carbon (คาร์บอน)</strong> — รองหัวหน้าทีม & สถาปัตยกรรมโค้ดหลัก</div>
+        <div>💧 <strong>Hydrogen (ไฮโดรเจน)</strong> — ผู้จัดการคำสั่งย่อย & เครื่องมือเสริม</div>
+        <hr style="border:none; border-top:1.5px dashed var(--ink); margin:8px 0;">
+        <div>🎨 แรงบันดาลใจเกมเพลย์และงานภาพ: <strong>Is This Seat Taken?</strong> โดย <em>Poti Poti Studio</em></div>
+      </div>
+      <button class="btn btn-mint" id="btn-close-credits">ปิดหน้าต่าง</button>
+    </div>
+  </div>
+
+  <!-- Victory Modal -->
+  <div class="modal-backdrop" id="victory-modal">
+    <div class="modal-box">
+      <div style="font-size:50px; line-height:1;" id="victory-emoji">🥂👑🎉</div>
+      <h2 id="victory-title">งานเลี้ยงเสวยสมบูรณ์แบบ!</h2>
+      <p id="victory-desc"></p>
+      <div class="stats-row">
+        <div class="stat-box">
+          <div class="stat-val" id="stat-satisfaction">100%</div>
+          <div class="stat-lbl">คะแนน 👍</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val" id="stat-moves">0</div>
+          <div class="stat-lbl">ครั้งที่จัดวาง</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val" id="stat-stars">👑 ⭐⭐⭐</div>
+          <div class="stat-lbl">เกียรติยศ</div>
+        </div>
+      </div>
+      <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+        <button class="btn" id="btn-replay-level">🔄 เล่นซ้ำ</button>
+        <button class="btn btn-mint" id="btn-next-level">➡️ ฉากถัดไป</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+  (function() {
+    'use strict';
+
+    // =========================================================================
+    // 1. CONSTANTS, CHARACTERS, 5 UNIQUE VENUES & TOPOLOGIES (RECT/ROUND/OVAL)
+    // =========================================================================
+
+    const INK = '#2D3142';
+    const TRAIT_INFO = {
+      royal:         { icon: '👑', label: 'เชื้อพระวงศ์' },
+      loud_armor:    { icon: '🔊', label: 'เกราะเสียงดัง' },
+      guard:         { icon: '🛡️', label: 'องครักษ์' },
+      funny_jokes:   { icon: '😂', label: 'มุกตลกครื้นเครง' },
+      garlic_breath: { icon: '🧄', label: 'กลิ่นกระเทียมแรง' },
+      noble:         { icon: '🎩', label: 'ขุนนาง' },
+      suspicious:    { icon: '🗡️', label: 'น่าสงสัย/ซ่อนมีด' },
+      cold_lover:    { icon: '❄️', label: 'ชอบลมหนาว' },
+      sweet_tooth:   { icon: '🍰', label: 'รักขนมหวาน' }
+    };
+
+    const PROP_INFO = {
+      meat: { icon: '🥩', label: 'เนื้อย่าง' },
+      wine: { icon: '🍷', label: 'เหยือกไวน์' },
+      cake: { icon: '🍰', label: 'เค้กหวาน' }
+    };
+
+    const CHARACTERS = {
+      pippin: {
+        id: 'pippin', name: 'ปิปปิน', roleTitle: 'ตัวตลกหลวง', emoji: '🃏',
+        color: '#D95B5B', color2: '#E3B448', accent: '#E8C56B', skin: '#F6D7C3',
+        traits: ['funny_jokes'], auraColor: '#D9A441'
+      },
+      arthur: {
+        id: 'arthur', name: 'กษัตริย์อาร์เธอร์', roleTitle: 'เชื้อพระวงศ์', emoji: '👑',
+        color: '#A8424D', color2: '#D4A34C', accent: '#E5BD5C', skin: '#F4D2BA',
+        traits: ['royal'], auraColor: '#D4A34C'
+      },
+      gwen: {
+        id: 'gwen', name: 'ราชินีเกว็น', roleTitle: 'เชื้อพระวงศ์', emoji: '👸',
+        color: '#8B6BB1', color2: '#6F5094', accent: '#E6DFEC', skin: '#F8DDD0',
+        traits: ['royal'], auraColor: '#B594D6'
+      },
+      lance: {
+        id: 'lance', name: 'เซอร์แลนซ์', roleTitle: 'อัศวินเกราะดัง', emoji: '🛡️',
+        color: '#8D99AE', color2: '#6C788E', accent: '#60A5FA', skin: '#F2CEB4',
+        traits: ['loud_armor', 'guard'], auraColor: '#60A5FA'
+      },
+      gordon: {
+        id: 'gordon', name: 'ลอร์ดกอร์ดอน', roleTitle: 'ขุนนางกลิ่นกระเทียม', emoji: '🧄',
+        color: '#5A8F5E', color2: '#447047', accent: '#D9B45A', skin: '#F0C7AC',
+        traits: ['garlic_breath', 'noble'], auraColor: '#6EE7B7'
+      },
+      shadow: {
+        id: 'shadow', name: 'เงาอัคคี', roleTitle: 'ทูตลึกลับ', emoji: '🗡️',
+        color: '#333054', color2: '#23203C', accent: '#A855F7', skin: '#DEC2B0',
+        traits: ['suspicious'], auraColor: '#C084FC'
+      },
+      frost: {
+        id: 'frost', name: 'เลดี้เอลซ่า', roleTitle: 'ทูตแดนเหนือ', emoji: '❄️',
+        color: '#6EB2D4', color2: '#5493B5', accent: '#E6F2F8', skin: '#FAE3D8',
+        traits: ['noble', 'cold_lover'], auraColor: '#7DD3FC'
+      },
+      lily: {
+        id: 'lily', name: 'เจ้าหญิงลิลลี่', roleTitle: 'เจ้าหญิงน้อย', emoji: '🍰',
+        color: '#D97FA6', color2: '#BC6289', accent: '#F7DAE7', skin: '#F9DFD2',
+        traits: ['royal', 'sweet_tooth'], auraColor: '#F472B6'
+      }
+    };
+
+    function createSeatTopology(shape, count) {
+      if (count === 4) {
+        return {
+          adj: { 0: [1, 2], 1: [0, 3], 2: [0, 3], 3: [1, 2] },
+          opp: { 0: 3, 3: 0, 1: 2, 2: 1 },
+          coords: [
+            { x: 0,    y: -102, facing: 'down',  name: 'หัวโต๊ะ' },
+            { x: -128, y: 12,   facing: 'right', name: 'ฝั่งซ้าย' },
+            { x: 128,  y: 12,   facing: 'left',  name: 'ฝั่งขวา' },
+            { x: 0,    y: 126,  facing: 'up',    name: 'ท้ายโต๊ะ' }
+          ],
+          tableShape: 'rect',
+          tableBox: { w: 170, h: 160, cy: 12 }
+        };
+      }
+      if (count === 6 && shape === 'round') {
+        return {
+          adj: { 0: [1, 2], 1: [0, 3], 2: [0, 4], 3: [1, 5], 4: [2, 5], 5: [3, 4] },
+          opp: { 0: 5, 5: 0, 1: 4, 4: 1, 2: 3, 3: 2 },
+          coords: [
+            { x: 0,    y: -124, facing: 'down',  name: 'บัลลังก์ (12 นาฬิกา)' },
+            { x: -128, y: -55,  facing: 'right', name: 'ซ้ายบน (10 นาฬิกา)' },
+            { x: 128,  y: -55,  facing: 'left',  name: 'ขวาบน (2 นาฬิกา)' },
+            { x: -128, y: 65,   facing: 'right', name: 'ซ้ายล่าง (8 นาฬิกา)' },
+            { x: 128,  y: 65,   facing: 'left',  name: 'ขวาล่าง (4 นาฬิกา)' },
+            { x: 0,    y: 134,  facing: 'up',    name: 'ท้ายโต๊ะ (6 นาฬิกา)' }
+          ],
+          tableShape: 'round',
+          tableBox: { w: 196, h: 196, cy: 8 }
+        };
+      }
+      if (count === 6) { // oval garden
+        return {
+          adj: { 0: [1, 2], 1: [0, 3], 2: [0, 4], 3: [1, 5], 4: [2, 5], 5: [3, 4] },
+          opp: { 0: 5, 5: 0, 1: 2, 2: 1, 3: 4, 4: 3 },
+          coords: [
+            { x: 0,    y: -132, facing: 'down',  name: 'หัวโต๊ะ' },
+            { x: -134, y: -44,  facing: 'right', name: 'ซ้ายบน' },
+            { x: 134,  y: -44,  facing: 'left',  name: 'ขวาบน' },
+            { x: -134, y: 54,   facing: 'right', name: 'ซ้ายล่าง' },
+            { x: 134,  y: 54,   facing: 'left',  name: 'ขวาล่าง' },
+            { x: 0,    y: 142,  facing: 'up',    name: 'ท้ายโต๊ะ' }
+          ],
+          tableShape: 'oval',
+          tableBox: { w: 185, h: 222, cy: 6 }
+        };
+      }
+      if (count === 8 && shape === 'round') {
+        return {
+          adj: { 0: [1, 2], 1: [0, 3], 2: [0, 4], 3: [1, 5], 4: [2, 6], 5: [3, 7], 6: [4, 7], 7: [5, 6] },
+          opp: { 0: 7, 7: 0, 3: 4, 4: 3, 1: 6, 6: 1, 2: 5, 5: 2 },
+          coords: [
+            { x: 0,    y: -146, facing: 'down',  name: 'บัลลังก์ (12 นาฬิกา)' },
+            { x: -116, y: -102, facing: 'right', name: 'ซ้ายบน (10:30)' },
+            { x: 116,  y: -102, facing: 'left',  name: 'ขวาบน (1:30)' },
+            { x: -160, y: 4,    facing: 'right', name: 'ซ้ายกลาง (9:00)' },
+            { x: 160,  y: 4,    facing: 'left',  name: 'ขวากลาง (3:00)' },
+            { x: -116, y: 110,  facing: 'right', name: 'ซ้ายล่าง (7:30)' },
+            { x: 116,  y: 110,  facing: 'left',  name: 'ขวาล่าง (4:30)' },
+            { x: 0,    y: 152,  facing: 'up',    name: 'ท้ายโต๊ะ (6 นาฬิกา)' }
+          ],
+          tableShape: 'round',
+          tableBox: { w: 236, h: 236, cy: 4 }
+        };
+      }
+      // 8 rect tavern
+      return {
+        adj: { 0: [1, 2], 1: [0, 3], 2: [0, 4], 3: [1, 5], 4: [2, 6], 5: [3, 7], 6: [4, 7], 7: [5, 6] },
+        opp: { 0: 7, 7: 0, 1: 2, 2: 1, 3: 4, 4: 3, 5: 6, 6: 5 },
+        coords: [
+          { x: 0,    y: -158, facing: 'down',  name: 'หัวโต๊ะ' },
+          { x: -138, y: -80,  facing: 'right', name: 'ซ้าย-1' },
+          { x: 138,  y: -80,  facing: 'left',  name: 'ขวา-1' },
+          { x: -138, y: 2,    facing: 'right', name: 'ซ้าย-2' },
+          { x: 138,  y: 2,    facing: 'left',  name: 'ขวา-2' },
+          { x: -138, y: 84,   facing: 'right', name: 'ซ้าย-3' },
+          { x: 138,  y: 84,   facing: 'left',  name: 'ขวา-3' },
+          { x: 0,    y: 162,  facing: 'up',    name: 'ท้ายโต๊ะ' }
+        ],
+        tableShape: 'rect',
+        tableBox: { w: 182, h: 266, cy: 2 }
+      };
+    }
+
+    const CHATTER_LINES = [
+      'ที่นั่งตรงนี้สบายจัง!',
+      'อาหารหอมฉุยเลย~',
+      'อ้าว แขกชุดใหม่มาแล้ว!',
+      'บรรยากาศดีสุดๆ!',
+      'ชนแก้วหน่อยสหาย!'
+    ];
+
+    const LEVELS = [
+      {
+        id: 1,
+        theme: 'dining',
+        shape: 'rect',
+        mapIcon: '🍽️',
+        title: 'ห้องเสวยส่วนพระองค์',
+        subtitle: '4 ที่นั่ง • โต๊ะผืนผ้า • 2 ระลอก',
+        initialEnv: { windowOpen: false, fireHot: true, candlesLit: true },
+        lockedSeats: { 0: 'arthur' },
+        hostChar: 'pippin',
+        waves: [
+          {
+            chars: ['gwen', 'lily'],
+            cutscene: [
+              { speaker: 'pippin', text: 'วันแรกในห้องเสวยส่วนพระองค์! ช่วยพาราชินีเกว็นและเจ้าหญิงลิลลี่ไปนั่งประจำที่ด้วยนะ!' },
+              { speaker: 'gwen', text: 'ข้านั่งติดองค์ราชาหน้าเหยือกไวน์ ส่วนลิลลี่ขอกินเค้กฝั่งตรงข้ามพระองค์นะ' }
+            ]
+          },
+          {
+            chars: ['gordon'],
+            cutscene: [
+              { speaker: 'gordon', text: 'แฮ่กๆ ข้าเพิ่งกินขนมปังกระเทียมมา ขอนั่งด้านข้างกินเนื้อย่างสักจานนะ!' },
+              { speaker: 'gwen', text: 'อุ๊ย! ห้ามเอาคนกลิ่นกระเทียมมานั่งติดข้าเด็ดขาดนะปิปปิน!' }
+            ]
+          }
+        ],
+        victoryStory: 'ปิปปิน: "สำเร็จ! กษัตริย์อาร์เธอร์ยิ้มแก้มปริเลย! ต่อไปมุ่งหน้าสู่ลานโต๊ะกลมอัศวิน!"',
+        seats: [
+          { idx: 0, role: 'head', sideZone: 'center', prop: 'meat' },
+          { idx: 1, role: 'side', sideZone: 'fireplace', prop: 'meat' },
+          { idx: 2, role: 'side', sideZone: 'window', prop: 'wine' },
+          { idx: 3, role: 'foot', sideZone: 'center', prop: 'cake' }
+        ],
+        rules: {
+          arthur: [
+            { type: 'seat_role', value: 'head', text: 'ฉันต้องนั่งบัลลังก์หัวโต๊ะ' },
+            { type: 'prop', value: 'meat', text: 'ฉันอยากกินจานเนื้อย่าง' }
+          ],
+          gwen: [
+            { type: 'next_to', target: 'arthur', text: 'ฉันอยากอยู่ติด กษัตริย์อาร์เธอร์' },
+            { type: 'prop', value: 'wine', text: 'ฉันอยากดื่มไวน์ตรงหน้า' },
+            { type: 'not_near_trait', value: 'garlic_breath', text: 'ฉันไม่ชอบกลิ่นกระเทียมข้างๆ' }
+          ],
+          lily: [
+            { type: 'prop', value: 'cake', text: 'ฉันอยากกินเค้กหวาน' },
+            { type: 'opposite', target: 'arthur', text: 'ฉันอยากนั่งตรงข้ามองค์ราชา' }
+          ],
+          gordon: [
+            { type: 'prop', value: 'meat', text: 'ฉันอยากกินเนื้อย่าง' },
+            { type: 'seat_role', value: 'side', text: 'ฉันอยากนั่งด้านข้างโต๊ะ' }
+          ]
+        }
+      },
+      {
+        id: 2,
+        theme: 'camelot',
+        shape: 'round',
+        mapIcon: '🛡️',
+        title: 'ลานโต๊ะกลมอัศวินคาเมล็อต',
+        subtitle: '6 ที่นั่ง • โต๊ะกลม • 2 ระลอก',
+        initialEnv: { windowOpen: false, fireHot: false, candlesLit: true },
+        lockedSeats: {},
+        waves: [
+          {
+            chars: ['arthur', 'pippin', 'gordon'],
+            cutscene: [
+              { speaker: 'arthur', text: 'ยินดีต้อนรับสู่โต๊ะกลมคาเมล็อต! ปิปปิน มานั่งติดข้าแล้วเล่ามุกตลกหน่อยซิ!' },
+              { speaker: 'gordon', text: 'บรื๋อ! คลิกจุดไฟที่เตาผิงในผนังซ้ายให้ข้านั่งกินเนื้อย่างอุ่นๆ หน่อยนะ!' }
+            ]
+          },
+          {
+            chars: ['frost', 'lance'],
+            cutscene: [
+              { speaker: 'frost', text: 'คลิกเปิดหน้าต่างในผนังขวาให้ลมหนาวพัดเข้าทีนะ ส่วนเก้าอี้ต้องมีเค้กด้วย!' },
+              { speaker: 'lance', text: 'เกราะข้าเสียงดังและกลัวร้อนเตาผิง ข้าจะนั่งตรงข้ามลอร์ดกอร์ดอนผ่านกลางโต๊ะกลม!' }
+            ]
+          }
+        ],
+        victoryStory: 'ปิปปิน: "โต๊ะกลมอัศวินสนุกสุดเหวี่ยง! ต่อไปไปจัดงานเลี้ยงที่สวนเรือนกระจกหลวงกัน!"',
+        seats: [
+          { idx: 0, role: 'head', sideZone: 'center', prop: 'meat' },
+          { idx: 1, role: 'side', sideZone: 'fireplace', prop: 'wine' },
+          { idx: 2, role: 'side', sideZone: 'window', prop: 'meat' },
+          { idx: 3, role: 'side', sideZone: 'fireplace', prop: 'meat' },
+          { idx: 4, role: 'side', sideZone: 'window', prop: 'cake' },
+          { idx: 5, role: 'foot', sideZone: 'center', prop: 'wine' }
+        ],
+        rules: {
+          arthur: [
+            { type: 'seat_role', value: 'head', text: 'ฉันต้องนั่งบัลลังก์หัวโต๊ะ' },
+            { type: 'near_trait', value: 'funny_jokes', text: 'ฉันอยากอยู่ใกล้คนมีมุกตลก' }
+          ],
+          pippin: [
+            { type: 'next_to', target: 'arthur', text: 'ฉันอยากนั่งติด กษัตริย์อาร์เธอร์' },
+            { type: 'hate_wind', text: 'ฉันไม่ชอบลมหนาวริมหน้าต่าง' },
+            { type: 'not_near_trait', value: 'loud_armor', text: 'ฉันไม่ชอบเสียงเกราะดังข้างๆ' }
+          ],
+          gordon: [
+            { type: 'need_fire', text: 'ฉันอยากนั่งอุ่นๆ ข้างเตาผิง' },
+            { type: 'prop', value: 'meat', text: 'ฉันอยากกินจานเนื้อย่าง' },
+            { type: 'not_near_trait', value: 'loud_armor', text: 'ฉันไม่ชอบเสียงเกราะดังข้างๆ' }
+          ],
+          frost: [
+            { type: 'need_wind', text: 'ฉันอยากเปิดหน้าต่างรับลมหนาว' },
+            { type: 'prop', value: 'cake', text: 'ฉันอยากกินเค้กหวาน' }
+          ],
+          lance: [
+            { type: 'hate_fire', text: 'ฉันไม่อยากนั่งใกล้เตาผิงร้อน' },
+            { type: 'prop', value: 'meat', text: 'ฉันอยากกินจานเนื้อย่าง' },
+            { type: 'opposite', target: 'gordon', text: 'ฉันอยากนั่งตรงข้าม ลอร์ดกอร์ดอน' }
+          ]
+        }
+      },
+      {
+        id: 3,
+        theme: 'courtyard',
+        shape: 'oval',
+        mapIcon: '🌙',
+        title: 'สวนเรือนกระจกหลวงยามค่ำคืน',
+        subtitle: '6 ที่นั่ง • โต๊ะวงรีในสวน • 3 ระลอก',
+        initialEnv: { windowOpen: true, fireHot: false, candlesLit: true },
+        lockedSeats: { 0: 'arthur' },
+        waves: [
+          {
+            chars: ['lily', 'pippin'],
+            cutscene: [
+              { speaker: 'lily', text: 'ฮัดชิ้ว! ลมสวนพัดแรงจัง ถ้านั่งฝั่งขวาอย่าลืมปิดหน้าต่างซุ้มสวนด้วยนะ!' },
+              { speaker: 'pippin', text: 'คืนนี้มีเจรจาลับในสวน ปิปปินพร้อมเสิร์ฟไวน์แล้ว!' }
+            ]
+          },
+          {
+            chars: ['gwen'],
+            cutscene: [
+              { speaker: 'gwen', text: 'ข้าขออุ่นกายฝั่งเตาผิงติดองค์ราชานะ! ย้ายลิลลี่สลับฝั่งได้เลยจ้ะ' }
+            ]
+          },
+          {
+            chars: ['shadow', 'lance'],
+            cutscene: [
+              { speaker: 'shadow', text: 'หึๆ... ข้าคือทูต "เงาอัคคี" ขอนั่งท้ายโต๊ะเงียบๆ...' },
+              { speaker: 'lance', text: 'หมอนี่ซ่อนมีด! ข้าจะนั่งประกบติดข้างมันไว้เอง!' }
+            ]
+          }
+        ],
+        victoryStory: 'ปิปปิน: "สลับที่นั่งในสวนสวยทันเวลาแถมคุมสายลับได้อยู่หมัดเลย!"',
+        seats: [
+          { idx: 0, role: 'head', sideZone: 'center', prop: 'wine' },
+          { idx: 1, role: 'side', sideZone: 'fireplace', prop: 'cake' },
+          { idx: 2, role: 'side', sideZone: 'window', prop: 'cake' },
+          { idx: 3, role: 'side', sideZone: 'fireplace', prop: 'meat' },
+          { idx: 4, role: 'side', sideZone: 'window', prop: 'wine' },
+          { idx: 5, role: 'foot', sideZone: 'center', prop: 'meat' }
+        ],
+        rules: {
+          arthur: [
+            { type: 'seat_role', value: 'head', text: 'ฉันต้องนั่งบัลลังก์หัวโต๊ะ' },
+            { type: 'not_near_trait', value: 'suspicious', text: 'ห้ามคนน่าสงสัยนั่งติดฉัน' }
+          ],
+          lily: [
+            { type: 'prop', value: 'cake', text: 'ฉันอยากกินเค้กหวาน' },
+            { type: 'next_to', target: 'arthur', text: 'ฉันอยากนั่งติด กษัตริย์อาร์เธอร์' },
+            { type: 'hate_wind', text: 'ฉันหนาวลมหน้าต่าง!' },
+            { type: 'not_near_trait', value: 'suspicious', includeOpposite: true, text: 'ฉันกลัวคนซ่อนมีด!' }
+          ],
+          pippin: [
+            { type: 'prop', value: 'wine', text: 'ฉันอยากดื่มไวน์' },
+            { type: 'hate_fire', text: 'ฉันไม่อยากนั่งฝั่งไฟเตาผิงแรง' },
+            { type: 'next_to', target: 'shadow', text: 'ฉันจะนั่งติด เงาอัคคี เพื่อป่วน' }
+          ],
+          gwen: [
+            { type: 'next_to', target: 'arthur', text: 'ฉันอยากนั่งติด กษัตริย์อาร์เธอร์' },
+            { type: 'need_fire', text: 'ฉันอยากนั่งฝั่งเตาผิงอุ่นๆ' },
+            { type: 'not_near_trait', value: 'suspicious', includeOpposite: true, text: 'ฉันไม่อยากใกล้คนน่าสงสัย' }
+          ],
+          shadow: [
+            { type: 'seat_role', value: 'foot', text: 'ฉันต้องนั่งท้ายโต๊ะ' },
+            { type: 'near_trait', value: 'guard', text: 'ต้องมีองครักษ์นั่งประกบ' }
+          ],
+          lance: [
+            { type: 'next_to', target: 'shadow', text: 'ฉันต้องเฝ้าติด เงาอัคคี' },
+            { type: 'not_next_to', target: 'arthur', text: 'ฉันไม่นั่งติดองค์ราชา (เกราะดัง)' },
+            { type: 'prop', value: 'meat', text: 'ฉันอยากกินจานเนื้อย่าง' }
+          ]
+        }
+      },
+      {
+        id: 4,
+        theme: 'tavern',
+        shape: 'rect',
+        mapIcon: '🍺',
+        title: 'โรงเตี๊ยมหลวงและห้องขุนนาง',
+        subtitle: '8 ที่นั่ง • โต๊ะยาว • 3 ระลอก',
+        initialEnv: { windowOpen: false, fireHot: true, candlesLit: true },
+        lockedSeats: { 0: 'arthur' },
+        waves: [
+          {
+            chars: ['gwen', 'lily', 'pippin'],
+            cutscene: [
+              { speaker: 'lily', text: 'โรงเตี๊ยมนี้โต๊ะยาวมาก! ลิลลี่ขอนั่งกินเค้กอุ่นๆ ข้างเตาผิง โดยมีปิปปินนั่งข้างๆ นะ!' },
+              { speaker: 'gwen', text: 'ข้าก็นั่งฝั่งเตาผิงติดองค์ราชาเหมือนกันจ้ะ' }
+            ]
+          },
+          {
+            chars: ['gordon', 'frost'],
+            cutscene: [
+              { speaker: 'frost', text: 'เปิดหน้าต่างให้ข้ากินเค้กติดองค์ราชา ส่วนลอร์ดกอร์ดอนห้ามมานั่งติดข้า!' },
+              { speaker: 'gordon', text: 'ชิ! ข้าไปนั่งท้ายโต๊ะกินเนื้อย่างก็ได้ ขออย่าโดนลมหนาวก็พอ!' }
+            ]
+          },
+          {
+            chars: ['lance'],
+            cutscene: [
+              { speaker: 'lance', text: 'ขอที่นั่งกินเนื้อย่างห่างจากไฟร้อนและกลิ่นกระเทียมด้วยครับ!' }
+            ]
+          }
+        ],
+        victoryStory: 'ปิปปิน: "ดราม่าสองตระกูลขุนนางสงบลงแล้ว เหลือบททดสอบสุดท้ายที่มหาวิหาร!"',
+        seats: [
+          { idx: 0, role: 'head', sideZone: 'center', prop: 'wine' },
+          { idx: 1, role: 'side', sideZone: 'fireplace', prop: 'meat' },
+          { idx: 2, role: 'side', sideZone: 'window', prop: 'cake' },
+          { idx: 3, role: 'side', sideZone: 'fireplace', prop: 'cake' },
+          { idx: 4, role: 'side', sideZone: 'window', prop: 'meat' },
+          { idx: 5, role: 'side', sideZone: 'fireplace', prop: 'wine' },
+          { idx: 6, role: 'side', sideZone: 'window', prop: 'cake' },
+          { idx: 7, role: 'foot', sideZone: 'center', prop: 'meat' }
+        ],
+        rules: {
+          arthur: [
+            { type: 'seat_role', value: 'head', text: 'ฉันต้องนั่งบัลลังก์หัวโต๊ะ' },
+            { type: 'next_to', target: 'gwen', text: 'ฉันอยากอยู่ติด ราชินีเกว็น' }
+          ],
+          gwen: [
+            { type: 'next_to', target: 'arthur', text: 'ฉันอยากอยู่ติด กษัตริย์อาร์เธอร์' },
+            { type: 'need_fire', text: 'ฉันอยากนั่งฝั่งเตาผิงอุ่นๆ' },
+            { type: 'not_near_trait', value: 'garlic_breath', includeOpposite: true, text: 'ฉันเหม็นกลิ่นกระเทียม!' }
+          ],
+          lily: [
+            { type: 'prop', value: 'cake', text: 'ฉันอยากกินเค้กหวาน' },
+            { type: 'need_fire', text: 'ฉันอยากนั่งฝั่งเตาผิงอุ่นๆ' },
+            { type: 'not_near_trait', value: 'loud_armor', text: 'ฉันหนวกหูเสียงเกราะเหล็ก!' }
+          ],
+          pippin: [
+            { type: 'next_to', target: 'lily', text: 'ฉันอยากอยู่ติด เจ้าหญิงลิลลี่' },
+            { type: 'prop', value: 'wine', text: 'ฉันอยากดื่มไวน์' },
+            { type: 'not_near_trait', value: 'loud_armor', text: 'ฉันหนวกหูเสียงเกราะเหล็ก!' }
+          ],
+          frost: [
+            { type: 'need_wind', text: 'ฉันอยากเปิดหน้าต่างรับลมหนาว' },
+            { type: 'prop', value: 'cake', text: 'ฉันอยากกินเค้กหวาน' },
+            { type: 'next_to', target: 'arthur', text: 'ฉันอยากนั่งติด กษัตริย์อาร์เธอร์' },
+            { type: 'not_next_to', target: 'gordon', text: 'ฉันไม่อยากติด ลอร์ดกอร์ดอน' }
+          ],
+          gordon: [
+            { type: 'prop', value: 'meat', text: 'ฉันอยากกินเนื้อย่าง' },
+            { type: 'hate_wind', text: 'ฉันไม่ชอบลมหนาวริมหน้าต่าง' },
+            { type: 'seat_role', value: 'foot', text: 'ฉันอยากนั่งท้ายโต๊ะใกล้ครัว' }
+          ],
+          lance: [
+            { type: 'hate_fire', text: 'ฉันไม่อยากนั่งฝั่งไฟเตาผิง' },
+            { type: 'prop', value: 'meat', text: 'ฉันอยากกินเนื้อย่าง' },
+            { type: 'not_near_trait', value: 'garlic_breath', text: 'ฉันไม่ชอบกลิ่นกระเทียม' }
+          ]
+        }
+      },
+      {
+        id: 5,
+        theme: 'cathedral',
+        shape: 'round',
+        mapIcon: '👑',
+        title: 'มหาวิหารราชาภิเษกโต๊ะกลมหลวง',
+        subtitle: '8 ที่นั่ง • โต๊ะกลมใหญ่ • 3 ระลอกครบ 8 แขก!',
+        initialEnv: { windowOpen: false, fireHot: false, candlesLit: true },
+        lockedSeats: { 0: 'arthur' },
+        waves: [
+          {
+            chars: ['gwen', 'pippin', 'lily'],
+            cutscene: [
+              { speaker: 'pippin', text: 'มหาวิหารโต๊ะกลมหลวงครบทั้ง 8 คน! จุดไฟเตาผิงให้เจ้าหญิงลิลลี่ แล้วเริ่มจัดกันเลย!' },
+              { speaker: 'arthur', text: 'เชื่อมือเจ้านะปิปปิน! มานั่งเล่ามุกตลกข้างข้าเร็ว!' }
+            ]
+          },
+          {
+            chars: ['gordon', 'frost'],
+            cutscene: [
+              { speaker: 'frost', text: 'เปิดหน้าต่างรับลมหนาวให้ข้ากินเนื้อย่างที ส่วนกอร์ดอนห้ามติดข้านะ!' },
+              { speaker: 'gordon', text: 'ข้าขอนั่งฝั่งเตาผิงอุ่นๆ กินเนื้อย่าง ไม่เอาลมหนาว!' }
+            ]
+          },
+          {
+            chars: ['shadow', 'lance'],
+            cutscene: [
+              { speaker: 'shadow', text: 'แหม... เค้กท้ายโต๊ะกลมน่ากินจังเลยนะ...' },
+              { speaker: 'lance', text: 'ข้าจะนั่งจิบไวน์ติดกับเจ้า คอยคุมเชิงไว้ตลอดงาน!' }
+            ]
+          }
+        ],
+        victoryStory: 'กษัตริย์อาร์เธอร์: "ขอแต่งตั้งให้ปิปปินเป็นมหาเสนาบดีจัดเลี้ยงแห่งอาณาจักรอย่างเป็นทางการ!" 👑🎉',
+        seats: [
+          { idx: 0, role: 'head', sideZone: 'center', prop: 'wine' },
+          { idx: 1, role: 'side', sideZone: 'fireplace', prop: 'meat' },
+          { idx: 2, role: 'side', sideZone: 'window', prop: 'wine' },
+          { idx: 3, role: 'side', sideZone: 'fireplace', prop: 'cake' },
+          { idx: 4, role: 'side', sideZone: 'window', prop: 'meat' },
+          { idx: 5, role: 'side', sideZone: 'fireplace', prop: 'meat' },
+          { idx: 6, role: 'side', sideZone: 'window', prop: 'wine' },
+          { idx: 7, role: 'foot', sideZone: 'center', prop: 'cake' }
+        ],
+        rules: {
+          arthur: [
+            { type: 'seat_role', value: 'head', text: 'ฉันต้องนั่งบัลลังก์หัวโต๊ะ' },
+            { type: 'near_trait', value: 'funny_jokes', text: 'ฉันอยากอยู่ใกล้คนมีมุกตลก' },
+            { type: 'not_near_trait', value: 'suspicious', text: 'ห้ามคนน่าสงสัยนั่งติดฉัน' }
+          ],
+          gwen: [
+            { type: 'next_to', target: 'arthur', text: 'ฉันอยากอยู่ติด กษัตริย์อาร์เธอร์' },
+            { type: 'hate_fire', text: 'ฉันไม่อยากนั่งฝั่งไฟเตาผิงแรง' },
+            { type: 'not_near_trait', value: 'garlic_breath', text: 'ฉันไม่ชอบกลิ่นกระเทียม' },
+            { type: 'not_near_trait', value: 'suspicious', includeOpposite: true, text: 'ฉันไม่อยากใกล้คนซ่อนมีด' }
+          ],
+          pippin: [
+            { type: 'next_to', target: 'arthur', text: 'ฉันอยากอยู่ติด กษัตริย์อาร์เธอร์' },
+            { type: 'prop', value: 'meat', text: 'ฉันอยากกินเนื้อย่าง' },
+            { type: 'not_near_trait', value: 'loud_armor', text: 'ฉันหนวกหูเสียงเกราะดัง' }
+          ],
+          lily: [
+            { type: 'prop', value: 'cake', text: 'ฉันอยากกินเค้กหวาน' },
+            { type: 'need_fire', text: 'ฉันอยากนั่งฝั่งเตาผิงอุ่นๆ' },
+            { type: 'next_to', target: 'pippin', text: 'ฉันอยากอยู่ติด ปิปปิน' },
+            { type: 'not_near_trait', value: 'suspicious', includeOpposite: true, text: 'ฉันกลัวคนซ่อนมีด' }
+          ],
+          gordon: [
+            { type: 'prop', value: 'meat', text: 'ฉันอยากกินเนื้อย่าง' },
+            { type: 'need_fire', text: 'ฉันอยากนั่งฝั่งเตาผิงอุ่นๆ' },
+            { type: 'hate_wind', text: 'ฉันไม่ชอบลมหนาวหน้าต่าง' }
+          ],
+          frost: [
+            { type: 'need_wind', text: 'ฉันอยากเปิดหน้าต่างรับลมหนาว' },
+            { type: 'prop', value: 'meat', text: 'ฉันอยากกินเนื้อย่าง' },
+            { type: 'not_near_trait', value: 'garlic_breath', text: 'ฉันไม่ชอบกลิ่นกระเทียม' }
+          ],
+          shadow: [
+            { type: 'seat_role', value: 'foot', text: 'ฉันอยากนั่งท้ายโต๊ะ' },
+            { type: 'prop', value: 'cake', text: 'ฉันอยากกินเค้กหวาน' },
+            { type: 'near_trait', value: 'guard', text: 'ต้องมีองครักษ์นั่งประกบ' }
+          ],
+          lance: [
+            { type: 'next_to', target: 'shadow', text: 'ฉันต้องเฝ้าติด เงาอัคคี' },
+            { type: 'prop', value: 'wine', text: 'ฉันอยากดื่มไวน์' },
+            { type: 'hate_fire', text: 'ฉันไม่อยากนั่งฝั่งไฟเตาผิงร้อน' }
+          ]
+        }
+      }
+    ];
+
+    // =========================================================================
+    // 2. CONSTRAINT ENGINE, TOTAL SCORE COUNTER & SOLVER
+    // =========================================================================
+
+    function getActiveChars(level, waveIdx) {
+      const list = Object.values(level.lockedSeats);
+      for (let w = 0; w <= waveIdx; w++) list.push(...level.waves[w].chars);
+      return list;
+    }
+
+    function getTotalRuleCountInLevel(level) {
+      let total = 0;
+      for (const cId in level.rules) total += level.rules[cId].length;
+      return total;
+    }
+
+    function evaluateRule(rule, charId, seatIdx, level, placement, topo, env, activeChars) {
+      const seat = level.seats[seatIdx];
+      const charToSeat = {};
+      for (const sKey in placement) if (placement[sKey]) charToSeat[placement[sKey]] = Number(sKey);
+      const adj = topo.adj[seatIdx], opp = topo.opp[seatIdx];
+      const hasFire = seat.sideZone === 'fireplace' && env.fireHot;
+      const hasWind = seat.sideZone === 'window' && env.windowOpen;
+
+      switch (rule.type) {
+        case 'seat_role': {
+          let ok = false;
+          if (rule.value === 'head') ok = seat.role === 'head';
+          else if (rule.value === 'foot') ok = seat.role === 'foot';
+          else if (rule.value === 'side') ok = seat.role === 'side';
+          return { status: ok ? 'satisfied' : 'violated', cause: 'annoyed' };
+        }
+        case 'prop':
+          return { status: seat.prop === rule.value ? 'satisfied' : 'violated', cause: 'annoyed' };
+        case 'need_fire':
+          return { status: hasFire ? 'satisfied' : 'violated', cause: 'cold' };
+        case 'hate_fire':
+          return { status: !hasFire ? 'satisfied' : 'violated', cause: 'annoyed' };
+        case 'need_wind':
+          return { status: hasWind ? 'satisfied' : 'violated', cause: 'annoyed' };
+        case 'hate_wind':
+          return { status: !hasWind ? 'satisfied' : 'violated', cause: 'cold' };
+        case 'next_to': {
+          if (!activeChars.includes(rule.target)) return { status: 'pending', cause: 'none' };
+          const tIdx = charToSeat[rule.target];
+          if (tIdx === undefined) {
+            return adj.some(i => !placement[i])
+              ? { status: 'pending', cause: 'none' }
+              : { status: 'violated', cause: 'annoyed' };
+          }
+          return { status: adj.includes(tIdx) ? 'satisfied' : 'violated', cause: 'annoyed' };
+        }
+        case 'not_next_to': {
+          if (!activeChars.includes(rule.target)) return { status: 'pending', cause: 'none' };
+          const tIdx = charToSeat[rule.target];
+          if (tIdx === undefined) return { status: 'pending', cause: 'none' };
+          return { status: !adj.includes(tIdx) ? 'satisfied' : 'violated', cause: 'annoyed' };
+        }
+        case 'opposite': {
+          if (!activeChars.includes(rule.target)) return { status: 'pending', cause: 'none' };
+          const tIdx = charToSeat[rule.target];
+          if (tIdx === undefined) {
+            return !placement[opp] ? { status: 'pending', cause: 'none' } : { status: 'violated', cause: 'annoyed' };
+          }
+          return { status: opp === tIdx ? 'satisfied' : 'violated', cause: 'annoyed' };
+        }
+        case 'near_trait': {
+          const traitPresent = activeChars.some(ac => CHARACTERS[ac].traits.includes(rule.value));
+          if (!traitPresent) return { status: 'pending', cause: 'none' };
+          const list = rule.includeOpposite ? [...adj, opp] : adj;
+          if (list.some(i => placement[i] && CHARACTERS[placement[i]].traits.includes(rule.value))) {
+            return { status: 'satisfied', cause: 'none' };
+          }
+          const unseatedTrait = activeChars.some(cId => charToSeat[cId] === undefined && CHARACTERS[cId].traits.includes(rule.value));
+          if (list.some(i => !placement[i]) && unseatedTrait) return { status: 'pending', cause: 'none' };
+          return { status: 'violated', cause: 'annoyed' };
+        }
+        case 'not_near_trait': {
+          const list = rule.includeOpposite ? [...adj, opp] : adj;
+          const off = list.find(i => placement[i] && CHARACTERS[placement[i]].traits.includes(rule.value));
+          if (off !== undefined) {
+            const cause = rule.value === 'garlic_breath' ? 'disgusted' : (rule.value === 'suspicious' ? 'scared' : 'annoyed');
+            return { status: 'violated', cause };
+          }
+          // Check if any char with that trait (in current wave or upcoming wave) is unseated
+          const anyUnseatedTrait = Object.keys(level.rules).some(cId =>
+            charToSeat[cId] === undefined && CHARACTERS[cId].traits.includes(rule.value)
+          );
+          if (anyUnseatedTrait) return { status: 'pending', cause: 'none' };
+          return { status: 'satisfied', cause: 'none' };
+        }
+        default:
+          return { status: 'violated', cause: 'annoyed' };
+      }
+    }
+
+    // For intermediate wave solving (ignore target rules if target hasn't arrived yet)
+    function evaluateForWaveCheck(rule, charId, seatIdx, level, placement, topo, env, activeChars) {
+      if ((rule.type === 'next_to' || rule.type === 'not_next_to' || rule.type === 'opposite') && !activeChars.includes(rule.target)) {
+        return { status: 'satisfied', cause: 'none' };
+      }
+      if (rule.type === 'near_trait' && !activeChars.some(ac => CHARACTERS[ac].traits.includes(rule.value))) {
+        return { status: 'satisfied', cause: 'none' };
+      }
+      if (rule.type === 'not_near_trait') {
+        const list = rule.includeOpposite ? [...topo.adj[seatIdx], topo.opp[seatIdx]] : topo.adj[seatIdx];
+        const off = list.find(i => placement[i] && CHARACTERS[placement[i]].traits.includes(rule.value));
+        if (off !== undefined) return { status: 'violated', cause: 'annoyed' };
+        return { status: 'satisfied', cause: 'none' };
+      }
+      return evaluateRule(rule, charId, seatIdx, level, placement, topo, env, activeChars);
+    }
+
+    function evaluateCharacter(charId, level, placement, topo, env, activeChars, forWaveClear = false) {
+      let seatIdx = null;
+      for (const sKey in placement) if (placement[sKey] === charId) { seatIdx = Number(sKey); break; }
+      const rules = level.rules[charId] || [];
+      if (seatIdx === null) {
+        return {
+          seated: false, seatIdx: null, mood: 'queue', expression: 'normal',
+          ruleResults: rules.map(r => ({ rule: r, status: 'pending', cause: 'none' }))
+        };
+      }
+      const fn = forWaveClear ? evaluateForWaveCheck : evaluateRule;
+      const ruleResults = rules.map(r => ({ rule: r, ...fn(r, charId, seatIdx, level, placement, topo, env, activeChars) }));
+      const violated = ruleResults.find(rr => rr.status === 'violated');
+      if (violated) return { seated: true, seatIdx, mood: 'unhappy', expression: violated.cause || 'annoyed', ruleResults };
+      const pending = ruleResults.find(rr => rr.status === 'pending');
+      if (pending) return { seated: true, seatIdx, mood: 'waiting', expression: 'normal', ruleResults };
+      return { seated: true, seatIdx, mood: 'happy', expression: 'happy', ruleResults };
+    }
+
+    function solveCurrentWave(level, waveIdx, fixedPlacement = {}, envHint = null) {
+      const topo = createSeatTopology(level.shape, level.seats.length);
+      const activeChars = getActiveChars(level, waveIdx);
+      const envOptions = envHint
+        ? [envHint, { windowOpen: false, fireHot: true }, { windowOpen: true, fireHot: true }, { windowOpen: false, fireHot: false }, { windowOpen: true, fireHot: false }]
+        : [{ windowOpen: false, fireHot: true }, { windowOpen: true, fireHot: true }, { windowOpen: false, fireHot: false }, { windowOpen: true, fireHot: false }];
+
+      for (const env of envOptions) {
+        const placement = { ...fixedPlacement };
+        const seated = new Set(Object.values(placement));
+        const rem = activeChars.filter(c => !seated.has(c));
+        function bt(idx) {
+          if (idx === rem.length) {
+            for (const cId of activeChars) {
+              if (evaluateCharacter(cId, level, placement, topo, env, activeChars, true).mood !== 'happy') return null;
+            }
+            return { env, placement: { ...placement } };
+          }
+          const cId = rem[idx];
+          for (let sIdx = 0; sIdx < level.seats.length; sIdx++) {
+            if (placement[sIdx]) continue;
+            placement[sIdx] = cId;
+            if (evaluateCharacter(cId, level, placement, topo, env, activeChars, true).mood !== 'unhappy') {
+              const res = bt(idx + 1);
+              if (res) return res;
+            }
+            delete placement[sIdx];
+          }
+          return null;
+        }
+        const sol = bt(0);
+        if (sol) return sol;
+      }
+      return null;
+    }
+
+    // =========================================================================
+    // 3. WEB AUDIO API (BGM/SFX VOLUME CONTROLS FROM SETTINGS)
+    // =========================================================================
+
+    const SoundFX = {
+      ctx: null, bgmVol: 0.6, sfxVol: 0.8, musicPlaying: false, musicTimer: null, step: 0,
+
+      init() {
+        if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        this.ctx = new AudioCtx();
+        this.startMusic();
+      },
+      playTone(freq, dur, type = 'triangle', baseGain = 0.085, delay = 0, isBGM = false) {
+        const vol = isBGM ? this.bgmVol : this.sfxVol;
+        if (vol <= 0.01) return;
+        if (!isBGM) this.init();
+        if (!this.ctx || this.ctx.state !== 'running') return;
+        const now = this.ctx.currentTime + delay;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type; osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(baseGain * vol, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+        osc.connect(gain); gain.connect(this.ctx.destination);
+        osc.start(now); osc.stop(now + dur + 0.02);
+      },
+      playStep() { this.playTone(185 + Math.random() * 40, 0.045, 'sine', 0.045, 0); },
+      playDoorOpen() { this.playTone(210, 0.14, 'triangle', 0.08, 0); this.playTone(285, 0.18, 'triangle', 0.07, 0.08); },
+      playDoorClose() { this.playTone(155, 0.12, 'triangle', 0.09, 0); this.playTone(115, 0.14, 'sine', 0.1, 0.06); },
+      playTalk(charId) {
+        const b = charId === 'lily' ? 620 : (charId === 'gordon' ? 235 : (charId === 'gwen' ? 500 : 380));
+        this.playTone(b, 0.06, 'sine', 0.06, 0); this.playTone(b * 1.18, 0.07, 'sine', 0.055, 0.06);
+      },
+      playPickup() { this.playTone(460, 0.07, 'sine', 0.08, 0); this.playTone(620, 0.07, 'sine', 0.07, 0.03); },
+      playSwitch() { this.playTone(380, 0.08, 'triangle', 0.08, 0); this.playTone(570, 0.09, 'sine', 0.075, 0.04); },
+      playPlace(charId) {
+        this.playTone(170, 0.09, 'sine', 0.13, 0); this.playTone(340, 0.07, 'triangle', 0.07, 0.01);
+        if (charId === 'lance') this.playTone(1040, 0.12, 'square', 0.035, 0.03);
+        else if (charId === 'pippin') this.playTone(1568, 0.12, 'sine', 0.06, 0.02);
+      },
+      playThumbsUp() { this.playTone(587.33, 0.1, 'sine', 0.09, 0.04); this.playTone(880, 0.15, 'triangle', 0.1, 0.1); },
+      playThumbsDown() { this.playTone(220, 0.12, 'sawtooth', 0.05, 0.03); this.playTone(170, 0.16, 'sawtooth', 0.045, 0.12); },
+      playHint() { this.playTone(880, 0.11, 'sine', 0.08, 0); this.playTone(1174, 0.16, 'sine', 0.085, 0.08); },
+      playVictory() {
+        [523.25, 659.25, 783.99, 1046.5].forEach((n, i) => this.playTone(n, 0.24, 'triangle', 0.12, i * 0.1));
+        this.playTone(2637, 0.25, 'sine', 0.06, 0.48);
+      },
+      startMusic() {
+        if (this.musicPlaying || !this.ctx) return;
+        this.musicPlaying = true;
+        const melody = [392, 440, 523.25, 493.88, 440, 392, 329.63, 392, 440, 523.25, 587.33, 523.25, 440, 392, 329.63, 0];
+        const bass = [196, 0, 0, 0, 174.61, 0, 0, 0, 164.81, 0, 0, 0, 146.83, 0, 196, 0];
+        this.musicTimer = setInterval(() => {
+          if (!this.ctx || this.ctx.state !== 'running') return;
+          const idx = this.step % melody.length;
+          if (melody[idx] > 0) this.playTone(melody[idx], 0.36, 'triangle', 0.04, 0, true);
+          if (bass[idx] > 0) this.playTone(bass[idx], 0.55, 'sine', 0.045, 0, true);
+          this.step++;
+        }, 430);
+      }
+    };
+
+    // =========================================================================
+    // 4. GAME STATE, SCREENS & CAMERA2D (FOLLOW WALK-IN!)
+    // =========================================================================
+
+    const STORAGE_KEY = 'is_this_throne_taken_v5_save';
+    const GameState = {
+      screen: 'intro', // 'intro' | 'menu' | 'game'
+      paused: false,
+      animSpeed: 1.0,
+      introTimer: 0,
+      levelIdx: 0,
+      waveIdx: 0,
+      unlockedMax: 0,
+      completed: {},
+      placement: {},
+      env: { windowOpen: false, fireHot: true, candlesLit: true },
+      selectedCharId: null,
+      focusedCharId: null,
+      hoveredCharId: null,
+      hoveredSeatIdx: null,
+      hoveredEnvProp: null,
+      drag: {
+        active: false, charId: null, originSeatIdx: null, previewSeatIdx: null,
+        wx: 0, wy: 215, startX: 0, startY: 0
+      },
+      phase: 'cutscene_walk', // 'wave_chatter' | 'cutscene_walk' | 'cutscene_talk' | 'playing' | 'celebrating'
+      walkingChars: [],
+      walkProgress: {},
+      doorOpenProgress: 0,
+      doorTarget: 0,
+      doorClosedTriggered: false,
+      cutsceneBeats: [],
+      cutsceneBeatIdx: 0,
+      speechBubbleChar: null,
+      speechBubbleText: '',
+      chatterTimer: 0,
+      chatterBubbles: {}, // { charId: text }
+      moves: 0,
+      hintsUsed: 0,
+      hintSeatIdx: null,
+      hintTimer: 0,
+      prevMoods: {},
+      charVisuals: {},
+      chairSquash: {}, // { seatIdx: 0..1 } cushion bounce
+      particles: []
+    };
+
+    const Camera2D = {
+      cx: 0, cy: 6, zoom: 1.0,
+      targetCx: 0, targetCy: 6, targetZoom: 1.0,
+
+      setMode(mode, focusPt = null) {
+        if (mode === 'walk_follow' && focusPt) {
+          this.targetCx = Math.max(-95, Math.min(45, focusPt.x * 0.34));
+          this.targetCy = Math.max(-10, Math.min(52, focusPt.y * 0.24));
+          this.targetZoom = 1.1;
+        } else if (mode === 'cutscene_speaker' && focusPt) {
+          this.targetCx = Math.max(-75, Math.min(75, focusPt.x * 0.26));
+          this.targetCy = Math.max(-35, Math.min(55, focusPt.y * 0.22));
+          this.targetZoom = 1.08;
+        } else if (mode === 'celebration') {
+          this.targetCx = 0; this.targetCy = 4; this.targetZoom = 1.07;
+        } else {
+          // Standard Balanced Framing with Safe Padding for Top Wave Bar & Bottom Corner Cards
+          this.targetCx = 0; this.targetCy = 6; this.targetZoom = 1.0;
+        }
+      },
+
+      update(dt) {
+        const k = Math.min(1, dt * 3.0); // Smooth ~0.045 per frame at 60fps
+        this.cx += (this.targetCx - this.cx) * k;
+        this.cy += (this.targetCy - this.cy) * k;
+        this.zoom += (this.targetZoom - this.zoom) * k;
+      }
+    };
+
+    function loadSave() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const d = JSON.parse(raw);
+          if (typeof d.unlockedMax === 'number') GameState.unlockedMax = Math.min(LEVELS.length - 1, Math.max(0, d.unlockedMax));
+          if (d.completed && typeof d.completed === 'object') GameState.completed = d.completed;
+          if (typeof d.bgmVol === 'number') SoundFX.bgmVol = d.bgmVol;
+          if (typeof d.sfxVol === 'number') SoundFX.sfxVol = d.sfxVol;
+        }
+      } catch (e) {}
+    }
+
+    function writeSave() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          unlockedMax: GameState.unlockedMax,
+          completed: GameState.completed,
+          bgmVol: SoundFX.bgmVol,
+          sfxVol: SoundFX.sfxVol
+        }));
+      } catch (e) {}
+    }
+
+    function currentLevel() { return LEVELS[GameState.levelIdx]; }
+    function currentTopo() { return createSeatTopology(currentLevel().shape, currentLevel().seats.length); }
+    function isCharLocked(cId) { return Object.values(currentLevel().lockedSeats).includes(cId); }
+    function isSeatLocked(sIdx) { return currentLevel().lockedSeats[sIdx] !== undefined; }
+
+    function getEffectivePlacement() {
+      const base = { ...GameState.placement };
+      if (!GameState.drag.active || !GameState.drag.charId) return base;
+      const d = GameState.drag;
+      if (d.originSeatIdx !== null) delete base[d.originSeatIdx];
+      if (d.previewSeatIdx !== null && !isSeatLocked(d.previewSeatIdx)) {
+        const existing = base[d.previewSeatIdx];
+        if (existing && d.originSeatIdx !== null) base[d.originSeatIdx] = existing;
+        base[d.previewSeatIdx] = d.charId;
+      }
+      return base;
+    }
+
+    // =========================================================================
+    // 5. HIGH-DPI 2.5D VECTOR RENDERER (SEAMLESS ARCHITECTURE, 5 VENUES, SITTING POSE!)
+    // =========================================================================
+
+    const canvas = document.getElementById('stage-canvas');
+    const ctx = canvas.getContext('2d');
+    let viewW = window.innerWidth, viewH = window.innerHeight, baseScale = 1;
+
+    function resizeCanvas() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      viewW = window.innerWidth; viewH = window.innerHeight;
+      canvas.width = Math.floor(viewW * dpr); canvas.height = Math.floor(viewH * dpr);
+      canvas.style.width = viewW + 'px'; canvas.style.height = viewH + 'px';
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      baseScale = Math.min(viewW / 1040, viewH / 735);
+    }
+
+    function worldToScreen(wx, wy) {
+      const s = baseScale * Camera2D.zoom;
+      return { x: viewW * 0.5 + (wx - Camera2D.cx) * s, y: viewH * 0.5 + (wy - Camera2D.cy) * s, s };
+    }
+
+    function screenToWorld(sx, sy) {
+      const s = baseScale * Camera2D.zoom;
+      return { x: (sx - viewW * 0.5) / s + Camera2D.cx, y: (sy - viewH * 0.5) / s + Camera2D.cy };
+    }
+
+    function roundRectPath(c, x, y, w, h, r) {
+      const rr = Math.min(r, w / 2, h / 2);
+      c.beginPath();
+      c.moveTo(x + rr, y);
+      c.lineTo(x + w - rr, y);
+      c.quadraticCurveTo(x + w, y, x + w, y + rr);
+      c.lineTo(x + w, y + h - rr);
+      c.quadraticCurveTo(x + w, y + h, x + w - rr, y + h);
+      c.lineTo(x + rr, y + h);
+      c.quadraticCurveTo(x, y + h, x, y + h - rr);
+      c.lineTo(x, y + rr);
+      c.quadraticCurveTo(x, y, x + rr, y);
+      c.closePath();
+    }
+
+    // Draw Cute Bouncing Yellow Pointer Arrow Above Hovered/Selected Character!
+    function drawPointerArrow(c, sx, sy, s, time) {
+      const bob = Math.sin(time * 7) * 4 * s;
+      c.save();
+      c.translate(sx, sy + bob);
+      c.scale(s, s);
+      c.fillStyle = '#F5D15B';
+      c.strokeStyle = INK;
+      c.lineWidth = 2.5;
+      c.lineJoin = 'round';
+      c.beginPath();
+      c.moveTo(-6, -20); c.lineTo(6, -20); c.lineTo(6, -9);
+      c.lineTo(12, -9); c.lineTo(0, 3); c.lineTo(-12, -9); c.lineTo(-6, -9);
+      c.closePath();
+      c.fill(); c.stroke();
+      c.restore();
+    }
+
+    // Draw Cute 2D Vector Chibi (Distinct Standing/Walking vs Bent-Knees Sitting Pose!)
+    function drawVectorChibi(c, charId, sx, sy, scale, vState, time, seatFacing = 'down') {
+      const def = CHARACTERS[charId];
+      const charScale = (charId === 'lily' ? 0.88 : (charId === 'gordon' ? 1.04 : 1.0)) * scale;
+      const expr = vState.expr || 'normal';
+      const isDragged = GameState.drag.active && GameState.drag.charId === charId;
+      const isSeated = vState.seated && !isDragged;
+      const isSpeaking = GameState.phase === 'cutscene_talk' && GameState.speechBubbleChar === charId;
+      const isCelebrating = GameState.phase === 'celebrating' && isSeated;
+      const isWalking = GameState.phase === 'cutscene_walk' && GameState.walkingChars.includes(charId);
+
+      // Ground Shadow (Standing / Dragged)
+      if (!isSeated) {
+        c.save();
+        const shSc = Math.max(0.55, 1.0 - vState.lift * 0.008);
+        c.fillStyle = 'rgba(45, 49, 66, 0.25)';
+        c.beginPath();
+        c.ellipse(sx, sy + 20 * charScale, 18 * charScale * shSc, 7 * charScale * shSc, 0, 0, Math.PI * 2);
+        c.fill();
+        c.restore();
+      }
+
+      c.save();
+      let shiverX = 0;
+      if (expr === 'cold' || expr === 'scared') shiverX = Math.sin(time * 42) * 2.1;
+
+      const sitDrop = isSeated ? 5 * charScale : 0; // Sink snugly into chair cushion!
+      const bobY = isCelebrating
+        ? -Math.abs(Math.sin(time * 7 + vState.phase)) * 10
+        : (vState.mood === 'happy' && !isDragged
+            ? Math.sin(time * 4.5 + vState.phase) * (isSeated ? 1.8 : 3.2)
+            : (isSeated ? 0 : Math.sin(time * 2.8 + vState.phase) * 1.4));
+
+      c.translate(sx + shiverX, sy + sitDrop - vState.lift + bobY);
+      const sySq = vState.squashY || 1;
+      const sxSq = 1 + (1 - sySq) * 0.45;
+      c.scale(charScale * sxSq, charScale * sySq);
+      if (isDragged) c.rotate(Math.sin(time * 14) * 0.08);
+
+      c.lineCap = 'round';
+      c.lineJoin = 'round';
+      c.strokeStyle = INK;
+      c.lineWidth = 2.6;
+
+      // 1. DISTINCT LEGS: Standing/Walking vs Sitting Bent Knees!
+      c.fillStyle = '#3B3F54';
+      if (!isSeated) {
+        const legSwing = isDragged
+          ? Math.sin(time * 18) * 6.5
+          : (isWalking ? Math.sin(time * 16 + vState.phase) * 5.5 : 0);
+        // Standing / Walking / Dangling Legs
+        roundRectPath(c, -10, 10 + legSwing * 0.4, 7.5, 12, 3.8); c.fill(); c.stroke();
+        roundRectPath(c, 2.5, 10 - legSwing * 0.4, 7.5, 12, 3.8); c.fill(); c.stroke();
+      } else {
+        // SITTING POSE: Knees bent forward/toward table!
+        if (seatFacing === 'right') {
+          // Sitting facing table on the right -> bent legs point right!
+          roundRectPath(c, 4, 8, 16, 7.5, 3.8); c.fill(); c.stroke();
+          roundRectPath(c, 13, 12, 7.5, 9, 3.5); c.fill(); c.stroke();
+        } else if (seatFacing === 'left') {
+          // Sitting facing table on the left -> bent legs point left!
+          roundRectPath(c, -20, 8, 16, 7.5, 3.8); c.fill(); c.stroke();
+          roundRectPath(c, -20.5, 12, 7.5, 9, 3.5); c.fill(); c.stroke();
+        } else if (seatFacing === 'down') {
+          // Head throne: knees bent forward toward viewer!
+          roundRectPath(c, -13, 10, 8, 10, 4); c.fill(); c.stroke();
+          roundRectPath(c, 5, 10, 8, 10, 4); c.fill(); c.stroke();
+        }
+      }
+
+      // 2. Back Hair
+      if (charId === 'gwen') {
+        c.fillStyle = '#7D5139';
+        roundRectPath(c, -20, -27, 40, 32, 15); c.fill(); c.stroke();
+      } else if (charId === 'frost') {
+        c.fillStyle = '#DDE6EE';
+        roundRectPath(c, -19, -27, 38, 30, 14); c.fill(); c.stroke();
+        roundRectPath(c, -22, -10, 8.5, 20, 4); c.fill(); c.stroke();
+      } else if (charId === 'lily') {
+        c.fillStyle = '#EBC86E';
+        c.beginPath(); c.ellipse(-21, -15, 6.5, 12, 0.25, 0, Math.PI * 2); c.fill(); c.stroke();
+        c.beginPath(); c.ellipse(21, -15, 6.5, 12, -0.25, 0, Math.PI * 2); c.fill(); c.stroke();
+      }
+
+      // 3. Geometric Toy-like Body
+      if (charId === 'pippin') {
+        c.fillStyle = def.color;
+        c.beginPath(); c.moveTo(0, -14); c.lineTo(20, 0); c.lineTo(13, 13); c.lineTo(-13, 13); c.lineTo(-20, 0); c.closePath(); c.fill(); c.stroke();
+        c.fillStyle = def.color2;
+        c.beginPath(); c.moveTo(0, -14); c.lineTo(20, 0); c.lineTo(13, 13); c.lineTo(0, 13); c.closePath(); c.fill(); c.stroke();
+        c.fillStyle = '#F4ECD8';
+        for (let ci = -2; ci <= 2; ci++) { c.beginPath(); c.arc(ci * 6, -10, 4.5, 0, Math.PI * 2); c.fill(); c.stroke(); }
+      } else if (charId === 'gordon') {
+        c.fillStyle = def.color;
+        c.beginPath(); c.ellipse(0, 1, 21, 15, 0, 0, Math.PI * 2); c.fill(); c.stroke();
+        c.fillStyle = def.accent;
+        roundRectPath(c, -19, 2, 38, 4.5, 2); c.fill(); c.stroke();
+      } else if (charId === 'gwen' || charId === 'frost' || charId === 'lily') {
+        c.fillStyle = def.color;
+        c.beginPath(); c.moveTo(-12, -12); c.lineTo(12, -12); c.quadraticCurveTo(21, 7, 17, 13); c.lineTo(-17, 13); c.quadraticCurveTo(-21, 7, -12, -12); c.closePath(); c.fill(); c.stroke();
+        c.fillStyle = def.accent;
+        c.beginPath(); c.ellipse(0, -9, 12, 4, 0, 0, Math.PI * 2); c.fill(); c.stroke();
+      } else if (charId === 'shadow') {
+        c.fillStyle = def.color;
+        c.beginPath(); c.moveTo(-13, -13); c.lineTo(13, -13); c.lineTo(19, 13); c.lineTo(-19, 13); c.closePath(); c.fill(); c.stroke();
+        c.fillStyle = '#CBD5E1';
+        c.beginPath(); c.moveTo(13, 1); c.lineTo(22, 8); c.lineTo(15, 11); c.closePath(); c.fill(); c.stroke();
+      } else {
+        c.fillStyle = def.color;
+        roundRectPath(c, -17, -13, 34, 26, 10); c.fill(); c.stroke();
+        if (charId === 'arthur') {
+          c.fillStyle = '#F4ECD8';
+          roundRectPath(c, -18, -14, 36, 8, 4); c.fill(); c.stroke();
+        } else if (charId === 'lance') {
+          c.fillStyle = def.accent;
+          c.beginPath(); c.moveTo(-5.5, -5); c.lineTo(5.5, -5); c.lineTo(5.5, 3); c.lineTo(0, 8); c.lineTo(-5.5, 3); c.closePath(); c.fill(); c.stroke();
+        }
+      }
+
+      // 4. Symmetrical Cute Chibi Head
+      const headY = -27;
+      let faceFill = def.skin;
+      if (expr === 'disgusted') faceFill = '#CBE8C1';
+      else if (expr === 'cold') faceFill = '#C8E2F4';
+      if (charId === 'shadow') {
+        c.fillStyle = def.color;
+        c.beginPath(); c.arc(0, headY - 1, 23.5, 0, Math.PI * 2); c.fill(); c.stroke();
+      }
+      c.fillStyle = faceFill;
+      c.beginPath(); c.arc(0, headY, 19.5, 0, Math.PI * 2); c.fill(); c.stroke();
+
+      // 5. Low-set Kawaii Face
+      const eyeY = headY + 2.5, mouthY = headY + 9;
+      const blink = Math.sin(time * 2.2 + vState.phase) > 0.965;
+
+      c.fillStyle = expr === 'cold' ? 'rgba(96, 165, 250, 0.45)' : 'rgba(235, 118, 128, 0.42)';
+      c.beginPath(); c.ellipse(-10, headY + 6, 4, 2.3, 0, 0, Math.PI * 2); c.fill();
+      c.beginPath(); c.ellipse(10, headY + 6, 4, 2.3, 0, 0, Math.PI * 2); c.fill();
+
+      c.strokeStyle = INK; c.fillStyle = charId === 'shadow' ? '#EAB308' : INK; c.lineWidth = 2.2;
+      if (expr === 'happy') {
+        [-7.2, 7.2].forEach(ex => { c.beginPath(); c.arc(ex, eyeY + 1, 3.5, Math.PI * 1.12, Math.PI * 1.88); c.stroke(); });
+      } else if (expr === 'disgusted') {
+        [-7.2, 7.2].forEach(ex => { c.beginPath(); c.arc(ex, eyeY - 2, 3.5, Math.PI * 0.12, Math.PI * 0.88); c.stroke(); });
+      } else if (expr === 'annoyed') {
+        c.beginPath(); c.moveTo(-9.5, eyeY - 2.5); c.lineTo(-4.8, eyeY); c.lineTo(-9.5, eyeY + 2.5); c.stroke();
+        c.beginPath(); c.moveTo(9.5, eyeY - 2.5); c.lineTo(4.8, eyeY); c.lineTo(9.5, eyeY + 2.5); c.stroke();
+        c.beginPath(); c.moveTo(-10.5, eyeY - 5.8); c.lineTo(-4, eyeY - 3.5); c.stroke();
+        c.beginPath(); c.moveTo(10.5, eyeY - 5.8); c.lineTo(4, eyeY - 3.5); c.stroke();
+      } else if (blink && expr === 'normal') {
+        [-7.2, 7.2].forEach(ex => { c.beginPath(); c.moveTo(ex - 3, eyeY); c.lineTo(ex + 3, eyeY); c.stroke(); });
+      } else {
+        const er = expr === 'surprised' ? 3.7 : (expr === 'scared' ? 3.9 : 3.1);
+        [-7.2, 7.2].forEach(ex => {
+          c.beginPath(); c.arc(ex, eyeY, er, 0, Math.PI * 2); c.fill();
+          if (expr === 'scared') {
+            c.fillStyle = '#fff'; c.beginPath(); c.arc(ex, eyeY, 2.7, 0, Math.PI * 2); c.fill();
+            c.fillStyle = INK; c.beginPath(); c.arc(ex, eyeY, 1.2, 0, Math.PI * 2); c.fill();
+          } else {
+            c.fillStyle = '#fff'; c.beginPath(); c.arc(ex - 1, eyeY - 1.1, 1.1, 0, Math.PI * 2); c.fill();
+            c.fillStyle = charId === 'shadow' ? '#EAB308' : INK;
+          }
+        });
+        if (expr === 'scared' || expr === 'cold') {
+          c.beginPath(); c.moveTo(-10.5, eyeY - 5); c.lineTo(-5, eyeY - 6.5); c.stroke();
+          c.beginPath(); c.moveTo(10.5, eyeY - 5); c.lineTo(5, eyeY - 6.5); c.stroke();
+        }
+      }
+
+      if (charId === 'shadow' && expr !== 'surprised') {
+        c.fillStyle = '#47436B';
+        c.beginPath(); c.arc(0, headY, 19.5, 0.22 * Math.PI, 0.78 * Math.PI);
+        c.quadraticCurveTo(0, headY + 5, -15, headY + 11); c.closePath(); c.fill(); c.stroke();
+      } else if (expr === 'happy') {
+        c.fillStyle = '#DF6D7E';
+        c.beginPath(); c.arc(0, mouthY - 1, 4.5, 0, Math.PI); c.closePath(); c.fill(); c.stroke();
+      } else if (expr === 'surprised') {
+        c.fillStyle = '#A8424D';
+        c.beginPath(); c.ellipse(0, mouthY + 1, 3, 3.8, 0, 0, Math.PI * 2); c.fill(); c.stroke();
+      } else if (expr === 'disgusted') {
+        c.beginPath(); c.moveTo(-4.5, mouthY + 1); c.quadraticCurveTo(-2, mouthY - 2, 0, mouthY + 1); c.quadraticCurveTo(2, mouthY + 4, 4.5, mouthY + 1); c.stroke();
+      } else if (expr === 'cold' || expr === 'scared') {
+        c.beginPath(); c.moveTo(-5, mouthY + 1); c.lineTo(-2.2, mouthY - 1.5); c.lineTo(0, mouthY + 1.5); c.lineTo(2.2, mouthY - 1.5); c.lineTo(5, mouthY + 1); c.stroke();
+      } else if (expr === 'annoyed') {
+        c.beginPath(); c.arc(0, mouthY + 4, 4.2, Math.PI * 1.18, Math.PI * 1.82); c.stroke();
+      } else {
+        c.beginPath(); c.arc(0, mouthY - 1, 3.4, 0.15 * Math.PI, 0.85 * Math.PI); c.stroke();
+      }
+
+      if (expr === 'scared') {
+        c.fillStyle = '#7DD3FC';
+        c.beginPath(); c.moveTo(17, headY - 11); c.quadraticCurveTo(21, headY - 4, 17, headY - 2); c.quadraticCurveTo(13, headY - 4, 17, headY - 11); c.fill(); c.stroke();
+      }
+
+      // 6. Hats, Crowns & Hair Bangs
+      c.lineWidth = 2.3;
+      if (charId === 'arthur') {
+        c.fillStyle = '#EFE8D8';
+        c.beginPath(); c.ellipse(-5, headY + 10.5, 5, 3, -0.2, 0, Math.PI * 2); c.fill(); c.stroke();
+        c.beginPath(); c.ellipse(5, headY + 10.5, 5, 3, 0.2, 0, Math.PI * 2); c.fill(); c.stroke();
+        c.beginPath(); c.arc(0, headY + 14, 6.5, 0, Math.PI); c.fill(); c.stroke();
+        c.fillStyle = def.accent;
+        c.beginPath(); c.moveTo(-12, headY - 15); c.lineTo(-13, headY - 27); c.lineTo(-5.5, headY - 21); c.lineTo(0, headY - 30); c.lineTo(5.5, headY - 21); c.lineTo(13, headY - 27); c.lineTo(12, headY - 15); c.closePath(); c.fill(); c.stroke();
+        c.fillStyle = '#D94854'; c.beginPath(); c.arc(0, headY - 19, 2.5, 0, Math.PI * 2); c.fill();
+      } else if (charId === 'gwen') {
+        c.fillStyle = '#7D5139';
+        c.beginPath(); c.arc(0, headY - 4, 19.5, Math.PI * 1.05, Math.PI * 1.95); c.fill(); c.stroke();
+        c.fillStyle = def.accent;
+        c.beginPath(); c.moveTo(-10, headY - 15); c.lineTo(-5, headY - 22); c.lineTo(0, headY - 26); c.lineTo(5, headY - 22); c.lineTo(10, headY - 15); c.closePath(); c.fill(); c.stroke();
+      } else if (charId === 'lance') {
+        c.fillStyle = def.color;
+        c.beginPath(); c.arc(0, headY - 2, 21, Math.PI * 0.95, Math.PI * 2.05); c.closePath(); c.fill(); c.stroke();
+        c.fillStyle = def.accent;
+        c.beginPath(); c.ellipse(-2, headY - 25, 10, 5.5, -0.25, 0, Math.PI * 2); c.fill(); c.stroke();
+      } else if (charId === 'pippin') {
+        c.fillStyle = def.color;
+        c.beginPath(); c.moveTo(-14, headY - 10); c.quadraticCurveTo(-22, headY - 26, -26, headY - 16); c.quadraticCurveTo(-17, headY - 19, -4, headY - 16); c.closePath(); c.fill(); c.stroke();
+        c.fillStyle = def.color2;
+        c.beginPath(); c.moveTo(14, headY - 10); c.quadraticCurveTo(22, headY - 26, 26, headY - 16); c.quadraticCurveTo(17, headY - 19, 4, headY - 16); c.closePath(); c.fill(); c.stroke();
+        c.fillStyle = '#E8C56B';
+        c.beginPath(); c.arc(-26, headY - 16, 3.8, 0, Math.PI * 2); c.fill(); c.stroke();
+        c.beginPath(); c.arc(26, headY - 16, 3.8, 0, Math.PI * 2); c.fill(); c.stroke();
+      } else if (charId === 'gordon') {
+        c.fillStyle = '#8C5E3C';
+        c.beginPath(); c.ellipse(-4.5, headY + 8.5, 4.2, 1.9, -0.25, 0, Math.PI * 2); c.fill(); c.stroke();
+        c.beginPath(); c.ellipse(4.5, headY + 8.5, 4.2, 1.9, 0.25, 0, Math.PI * 2); c.fill(); c.stroke();
+        c.fillStyle = def.color;
+        c.beginPath(); c.ellipse(2, headY - 15, 18, 6.5, -0.15, 0, Math.PI * 2); c.fill(); c.stroke();
+        c.fillStyle = def.accent;
+        c.beginPath(); c.ellipse(15, headY - 21, 7.5, 2.8, -0.6, 0, Math.PI * 2); c.fill(); c.stroke();
+      } else if (charId === 'shadow') {
+        c.fillStyle = def.color;
+        c.beginPath(); c.arc(0, headY - 4, 20.5, Math.PI, Math.PI * 2); c.lineTo(0, headY - 11); c.closePath(); c.fill(); c.stroke();
+      } else if (charId === 'frost') {
+        c.fillStyle = '#DDE6EE';
+        c.beginPath(); c.arc(0, headY - 4, 19.5, Math.PI * 1.05, Math.PI * 1.95); c.fill(); c.stroke();
+        c.fillStyle = '#9AD4F5';
+        c.beginPath(); c.moveTo(0, headY - 26); c.lineTo(4.5, headY - 19); c.lineTo(0, headY - 13); c.lineTo(-4.5, headY - 19); c.closePath(); c.fill(); c.stroke();
+      } else if (charId === 'lily') {
+        c.fillStyle = '#EBC86E';
+        c.beginPath(); c.arc(0, headY - 4, 19.5, Math.PI * 1.05, Math.PI * 1.95); c.fill(); c.stroke();
+        c.fillStyle = '#E36B9C';
+        c.beginPath(); c.ellipse(-9, headY - 17, 5.5, 3.5, -0.3, 0, Math.PI * 2); c.fill(); c.stroke();
+        c.beginPath(); c.ellipse(9, headY - 17, 5.5, 3.5, 0.3, 0, Math.PI * 2); c.fill(); c.stroke();
+        c.fillStyle = '#E8C56B';
+        c.beginPath(); c.moveTo(-5.5, headY - 16); c.lineTo(-3.5, headY - 23); c.lineTo(0, headY - 19); c.lineTo(3.5, headY - 23); c.lineTo(5.5, headY - 16); c.closePath(); c.fill(); c.stroke();
+      }
+
+      // 7. Expressive Arms & Cute Micro-Animations
+      c.fillStyle = def.skin;
+      c.lineWidth = 2.3;
+      let lhX = -20, lhY = 1, rhX = 20, rhY = 1;
+      if (isDragged) {
+        const wv = Math.sin(time * 16) * 4;
+        lhX = -23; lhY = -12 + wv; rhX = 23; rhY = -12 - wv;
+      } else if (isCelebrating) {
+        lhX = -22; lhY = -14 + Math.sin(time * 9) * 3;
+        rhX = 22; rhY = -16 + Math.sin(time * 9) * 3;
+      } else if (isSpeaking || vState.mood === 'happy') {
+        const wv = Math.sin(time * 6 + vState.phase) * 3;
+        lhX = isSeated ? -16 : -21; lhY = isSeated ? -2 + wv * 0.5 : -4 + wv;
+        rhX = isSeated ? 16 : 21;  rhY = isSeated ? -3 - wv * 0.5 : -4 - wv;
+      } else if (expr === 'disgusted') {
+        lhX = -5.5; lhY = headY + 7; rhX = 5.5; rhY = headY + 7;
+      } else if (expr === 'annoyed') {
+        lhX = -18; lhY = headY + 2; rhX = 18; rhY = headY + 2;
+      } else if (expr === 'cold') {
+        lhX = 5; lhY = 3; rhX = -5; rhY = 5;
+      } else if (!isSeated && Math.sin(time * 1.8 + vState.phase) > 0.72) {
+        // Queue micro-animation: cute friendly wave to player!
+        rhX = 22; rhY = -10 + Math.sin(time * 10) * 3;
+      }
+
+      if (charId === 'gordon' && expr !== 'disgusted' && expr !== 'annoyed') {
+        c.fillStyle = '#EFE8D8';
+        c.beginPath(); c.arc(lhX - 4, lhY - 4, 5.5, 0, Math.PI * 2); c.fill(); c.stroke();
+        c.fillStyle = '#B86A35';
+        c.beginPath(); c.ellipse(rhX + 4, rhY - 5, 4.5, 6.5, 0.4, 0, Math.PI * 2); c.fill(); c.stroke();
+      }
+      if (isCelebrating) {
+        c.fillStyle = '#E8C56B';
+        roundRectPath(c, rhX - 4, rhY - 12, 8, 9, 2); c.fill(); c.stroke();
+      }
+
+      c.fillStyle = def.skin;
+      c.beginPath(); c.arc(lhX, lhY, 4.8, 0, Math.PI * 2); c.fill(); c.stroke();
+      c.beginPath(); c.arc(rhX, rhY, 4.8, 0, Math.PI * 2); c.fill(); c.stroke();
+
+      c.restore();
+
+      // Happy Musical Note Micro-Animation when Seated & Happy
+      if (isSeated && vState.mood === 'happy' && Math.sin(time * 2.5 + vState.phase) > 0.5) {
+        c.save();
+        c.fillStyle = '#15803d';
+        c.font = `700 ${Math.round(13 * scale)}px Kanit`;
+        c.fillText('♪', sx + 22 * scale, sy - 46 * scale - Math.abs(Math.sin(time * 3)) * 5);
+        c.restore();
+      }
+    }
+
+    function drawTableProp2D(c, propType, px, py, s, time) {
+      c.save();
+      c.translate(px, py);
+      c.scale(s, s);
+      c.strokeStyle = INK;
+      c.lineWidth = 2.0;
+
+      if (propType === 'meat') {
+        c.fillStyle = '#EFE8D8';
+        c.beginPath(); c.ellipse(0, 2, 15, 9.5, 0, 0, Math.PI * 2); c.fill(); c.stroke();
+        c.fillStyle = '#B8683C';
+        c.beginPath(); c.ellipse(-2, -1, 9.5, 6, -0.1, 0, Math.PI * 2); c.fill(); c.stroke();
+        c.fillStyle = '#F4ECD8';
+        roundRectPath(c, 5.5, -3, 7.5, 3.8, 2); c.fill(); c.stroke();
+        c.strokeStyle = 'rgba(244, 236, 216, 0.55)'; c.lineWidth = 1.6;
+        for (let i = 0; i < 2; i++) {
+          const sy = -9 - ((time * 14 + i * 9) % 12);
+          c.beginPath(); c.arc((i - 0.5) * 6, sy, 2.3, 0, Math.PI); c.stroke();
+        }
+      } else if (propType === 'wine') {
+        c.fillStyle = '#D9A441';
+        roundRectPath(c, -9, -12, 9.5, 13.5, 4); c.fill(); c.stroke();
+        roundRectPath(c, 3, -7, 6.5, 7.5, 2); c.fill(); c.stroke();
+        c.fillStyle = '#8F3946';
+        c.beginPath(); c.ellipse(6.2, -7, 3, 1.4, 0, 0, Math.PI * 2); c.fill();
+      } else if (propType === 'cake') {
+        c.fillStyle = '#E8D8B8';
+        c.beginPath(); c.ellipse(0, 2, 13.5, 8.5, 0, 0, Math.PI * 2); c.fill(); c.stroke();
+        c.fillStyle = '#F2E5C6';
+        roundRectPath(c, -7.5, -8, 15, 8.5, 3); c.fill(); c.stroke();
+        c.fillStyle = '#DF80A4';
+        roundRectPath(c, -8.5, -10, 17, 4.5, 2.5); c.fill(); c.stroke();
+        c.fillStyle = '#D94854';
+        c.beginPath(); c.arc(0, -12, 2.8, 0, Math.PI * 2); c.fill(); c.stroke();
+      }
+      c.restore();
+    }
+
+    // Clean Chairs WITHOUT ANY SEAT NUMBERS! (+ Cushion Squash Animation!)
+    function drawChairBack2D(c, seat, coord, cx, cy, s, squashAmt = 0) {
+      c.save();
+      c.translate(cx, cy + squashAmt * 3 * s);
+      c.scale(s, s * (1 - squashAmt * 0.08));
+      c.strokeStyle = INK;
+      c.lineWidth = 2.4;
+      const isThrone = seat.role === 'head';
+      const frameCol = isThrone ? '#D9A441' : '#7D5438';
+      const cushionCol = '#A6414F';
+
+      if (coord.facing === 'down') {
+        c.fillStyle = frameCol;
+        roundRectPath(c, -22, -44, 44, 52, 10); c.fill(); c.stroke();
+        c.fillStyle = cushionCol;
+        roundRectPath(c, -16, -38, 32, 42, 7); c.fill(); c.stroke();
+        if (isThrone) {
+          c.fillStyle = '#F5D15B';
+          c.beginPath(); c.arc(0, -49, 5.8, 0, Math.PI * 2); c.fill(); c.stroke();
+          c.fillStyle = '#E11D48';
+          c.beginPath(); c.arc(0, -49, 2.3, 0, Math.PI * 2); c.fill();
+        }
+      } else if (coord.facing === 'right') {
+        c.fillStyle = frameCol;
+        roundRectPath(c, -25, -24, 13, 40, 6); c.fill(); c.stroke();
+        c.fillStyle = cushionCol;
+        roundRectPath(c, -15, -1, 27, 17, 6); c.fill(); c.stroke();
+      } else if (coord.facing === 'left') {
+        c.fillStyle = frameCol;
+        roundRectPath(c, 12, -24, 13, 40, 6); c.fill(); c.stroke();
+        c.fillStyle = cushionCol;
+        roundRectPath(c, -12, -1, 27, 17, 6); c.fill(); c.stroke();
+      } else {
+        c.fillStyle = cushionCol;
+        roundRectPath(c, -19, -1, 38, 17, 6); c.fill(); c.stroke();
+      }
+      c.restore();
+    }
+
+    function drawChairFront2D(c, seat, coord, cx, cy, s, squashAmt = 0) {
+      if (coord.facing !== 'up') return;
+      c.save();
+      c.translate(cx, cy + squashAmt * 3 * s);
+      c.scale(s, s * (1 - squashAmt * 0.08));
+      c.strokeStyle = INK;
+      c.lineWidth = 2.4;
+      c.fillStyle = '#7D5438';
+      roundRectPath(c, -19, 4, 38, 25, 7); c.fill(); c.stroke();
+      c.fillStyle = '#A6414F';
+      roundRectPath(c, -13, 8, 26, 15, 5); c.fill(); c.stroke();
+      c.restore();
+    }
+
+    // Draw Seamless Embedded 2.5D Fireplace (Hover Golden Rim + Smoke When Dimmed)
+    function drawEmbeddedFireplace(c, wx, wy, s, time, theme) {
+      const fp = worldToScreen(wx, wy);
+      const isHover = GameState.hoveredEnvProp === 'fireplace';
+      const isCourtyard = theme === 'courtyard';
+      c.save();
+      c.translate(fp.x, fp.y);
+      c.scale(s, s);
+      c.strokeStyle = isHover ? '#F5D15B' : INK;
+      c.lineWidth = isHover ? 4.2 : 2.6;
+
+      if (isCourtyard) {
+        c.fillStyle = '#A8894D';
+        roundRectPath(c, -26, -44, 50, 88, 14); c.fill(); c.stroke();
+        c.fillStyle = '#3B3445';
+        roundRectPath(c, -18, -8, 36, 40, 10); c.fill(); c.stroke();
+      } else {
+        c.fillStyle = theme === 'tavern' ? '#8C5E3C' : '#7F788C';
+        c.fillRect(-26, -110, 46, 65);
+        c.strokeRect(-26, -110, 46, 65);
+        c.fillStyle = '#9992A6';
+        roundRectPath(c, -28, 36, 64, 18, 5); c.fill(); c.stroke();
+        c.fillStyle = theme === 'camelot' ? '#6D7285' : '#756E82';
+        roundRectPath(c, -28, -52, 56, 92, 8); c.fill(); c.stroke();
+        c.fillStyle = '#6E4C36';
+        roundRectPath(c, -31, -56, 62, 12, 4); c.fill(); c.stroke();
+        c.fillStyle = '#2B2432';
+        roundRectPath(c, -16, -24, 34, 60, 10); c.fill(); c.stroke();
+        c.strokeStyle = INK; c.lineWidth = 2.2;
+        c.beginPath(); c.moveTo(32, -8); c.lineTo(32, 36); c.stroke();
+      }
+
+      c.strokeStyle = INK; c.lineWidth = 2.4;
+      c.fillStyle = '#6E4226';
+      roundRectPath(c, -11, 16, 24, 9, 4); c.fill(); c.stroke();
+
+      if (GameState.env.fireHot) {
+        const flH = 28 + Math.sin(time * 10) * 5;
+        c.fillStyle = '#E87A3E';
+        c.beginPath();
+        c.moveTo(-14, 18); c.quadraticCurveTo(-9, 18 - flH * 0.6, 1, 18 - flH);
+        c.quadraticCurveTo(11, 18 - flH * 0.6, 16, 18); c.closePath();
+        c.fill(); c.stroke();
+        c.fillStyle = '#F2C15A';
+        c.beginPath();
+        c.moveTo(-8, 18); c.quadraticCurveTo(-5, 18 - flH * 0.45, 1, 18 - flH * 0.7);
+        c.quadraticCurveTo(7, 18 - flH * 0.45, 10, 18); c.closePath();
+        c.fill();
+        // Rising tiny orange embers
+        for (let ei = 0; ei < 3; ei++) {
+          const ey = -4 - ((time * 28 + ei * 18) % 36);
+          c.fillStyle = 'rgba(251, 146, 60, 0.78)';
+          c.beginPath(); c.arc(-4 + ei * 5 + Math.sin(time * 4 + ei) * 3, ey, 2.2, 0, Math.PI * 2); c.fill();
+        }
+      } else {
+        // Dim glowing coals + gentle smoke wisps!
+        c.fillStyle = '#993D3D';
+        c.beginPath(); c.arc(1, 18, 5.5, 0, Math.PI * 2); c.fill();
+        c.strokeStyle = 'rgba(203, 213, 225, 0.48)';
+        c.lineWidth = 2.2;
+        for (let si = 0; si < 2; si++) {
+          const sy = 6 - ((time * 18 + si * 14) % 30);
+          c.beginPath();
+          c.moveTo(-2 + si * 6, sy);
+          c.quadraticCurveTo(4 + si * 4, sy - 8, -1 + si * 6, sy - 16);
+          c.stroke();
+        }
+      }
+      c.restore();
+    }
+
+    // Draw Seamless Embedded 2.5D Window (Hover Golden Rim + Wind Leaves When Open)
+    function drawEmbeddedWindow(c, wx, wy, s, time, theme) {
+      const wp = worldToScreen(wx, wy);
+      const isHover = GameState.hoveredEnvProp === 'window';
+      c.save();
+      c.translate(wp.x, wp.y);
+      c.scale(s, s);
+      c.strokeStyle = isHover ? '#F5D15B' : INK;
+      c.lineWidth = isHover ? 4.2 : 2.6;
+
+      c.fillStyle = theme === 'courtyard' ? '#6D9175' : '#756E82';
+      roundRectPath(c, -24, -60, 50, 120, 22); c.fill(); c.stroke();
+      c.fillStyle = '#9992A6';
+      roundRectPath(c, -28, 48, 58, 12, 4); c.fill(); c.stroke();
+
+      c.strokeStyle = INK; c.lineWidth = 2.4;
+      c.fillStyle = GameState.env.windowOpen ? '#2E4369' : '#587499';
+      roundRectPath(c, -16, -48, 34, 96, 16); c.fill(); c.stroke();
+      c.fillStyle = '#F5D15B';
+      c.beginPath(); c.arc(3, -24, 6, 0, Math.PI * 2); c.fill();
+
+      if (!GameState.env.windowOpen) {
+        c.strokeStyle = INK; c.lineWidth = 2.2;
+        c.beginPath(); c.moveTo(1, -48); c.lineTo(1, 48); c.moveTo(-16, 0); c.lineTo(18, 0); c.stroke();
+      } else {
+        c.fillStyle = '#6E4C36';
+        roundRectPath(c, -27, -46, 11, 92, 4); c.fill(); c.stroke();
+        roundRectPath(c, 18, -46, 11, 92, 4); c.fill(); c.stroke();
+        c.strokeStyle = 'rgba(147, 197, 253, 0.8)';
+        c.lineWidth = 2.6;
+        for (let wi = -1; wi <= 1; wi++) {
+          const wxOff = -((time * 48 + (wi + 1) * 28) % 95);
+          c.beginPath();
+          c.moveTo(wxOff, wi * 20);
+          c.quadraticCurveTo(wxOff - 25, wi * 20 - 8, wxOff - 55, wi * 20);
+          c.stroke();
+          // Drifting chilly breeze leaf/spark
+          c.fillStyle = 'rgba(186, 230, 253, 0.85)';
+          c.beginPath(); c.ellipse(wxOff - 32, wi * 20 - 5 + Math.sin(time * 5 + wi) * 3, 4, 2, 0.4, 0, Math.PI * 2); c.fill();
+        }
+      }
+      c.restore();
+    }
+
+    // Draw Honor Throne Backdrop (Distinct per Venue — NEVER a door behind the King!)
+    function drawThroneWallBackdrop(c, theme, bx, by, s) {
+      c.save();
+      c.translate(bx, by);
+      c.scale(s, s);
+      c.strokeStyle = INK;
+      c.lineWidth = 2.6;
+
+      if (theme === 'cathedral') {
+        // Grand Stained Glass Rose & Arch Window Behind Throne!
+        c.fillStyle = '#D4A34C';
+        roundRectPath(c, -58, -82, 116, 82, 24); c.fill(); c.stroke();
+        const panes = ['#8B5CF6', '#3B82F6', '#EC4899', '#F59E0B'];
+        for (let i = 0; i < 4; i++) {
+          c.fillStyle = panes[i];
+          roundRectPath(c, -44 + i * 23, -70, 19, 64, 6); c.fill(); c.stroke();
+        }
+      } else if (theme === 'courtyard') {
+        // Trellis Vine Arch Behind Garden Throne!
+        c.fillStyle = '#537A5A';
+        roundRectPath(c, -50, -76, 100, 76, 24); c.fill(); c.stroke();
+        c.fillStyle = '#F472B6';
+        [[-36, -54], [36, -54], [-18, -68], [18, -68], [0, -72]].forEach(([fx, fy]) => {
+          c.beginPath(); c.arc(fx, fy, 5.5, 0, Math.PI * 2); c.fill(); c.stroke();
+        });
+      } else if (theme === 'tavern') {
+        // Timber Framing + Antler Shield Crest Behind Tavern Head Table
+        c.fillStyle = '#6E4C36';
+        roundRectPath(c, -52, -74, 104, 74, 10); c.fill(); c.stroke();
+        c.fillStyle = '#8C3F3F';
+        roundRectPath(c, -40, -64, 80, 64, 6); c.fill(); c.stroke();
+        c.fillStyle = '#E8C56B';
+        c.beginPath(); c.arc(0, -40, 14, 0, Math.PI * 2); c.fill(); c.stroke();
+      } else {
+        // Dining / Camelot Royal Velvet Canopy & Coat of Arms
+        c.fillStyle = theme === 'camelot' ? '#3B4D75' : '#7D323E';
+        roundRectPath(c, -52, -76, 104, 76, 18); c.fill(); c.stroke();
+        c.fillStyle = theme === 'camelot' ? '#4F6594' : '#963F4E';
+        roundRectPath(c, -40, -68, 80, 68, 12); c.fill(); c.stroke();
+        c.fillStyle = '#E8C56B';
+        c.beginPath();
+        c.moveTo(-16, -54); c.lineTo(16, -54); c.lineTo(16, -34); c.lineTo(0, -22); c.lineTo(-16, -34);
+        c.closePath(); c.fill(); c.stroke();
+        c.fillStyle = '#A8424D';
+        c.beginPath(); c.arc(0, -40, 5.5, 0, Math.PI * 2); c.fill();
+      }
+      c.restore();
+    }
+
+    // Animated Swinging Double Entrance Door (Themed per Venue!)
+    function drawAnimatedEntranceDoor(c, theme, ex, ey, s, openProg) {
+      c.save();
+      c.translate(ex, ey);
+      c.scale(s, s);
+      c.strokeStyle = INK;
+      c.lineWidth = 2.6;
+
+      // Stone Archway Surround
+      const archCol = theme === 'courtyard' ? '#6B8A72' : (theme === 'cathedral' ? '#D4A34C' : '#756E82');
+      c.fillStyle = archCol;
+      roundRectPath(c, -46, -62, 54, 80, 14); c.fill(); c.stroke();
+
+      // Warm Corridor Light Inside Doorway when Open!
+      c.fillStyle = openProg > 0.1 ? '#E6C98C' : '#332C3D';
+      roundRectPath(c, -38, -52, 38, 66, 10); c.fill(); c.stroke();
+
+      // Swinging Double Door Leaves (Left & Right fold outward with perspective!)
+      const leafCol = theme === 'camelot' ? '#64748B' : (theme === 'cathedral' ? '#D4A34C' : (theme === 'courtyard' ? '#4F6F58' : '#7D5136'));
+      const swingScale = Math.max(0.18, 1.0 - openProg * 0.85);
+      const swingShift = openProg * 10;
+
+      // Top/Left Door Leaf
+      c.fillStyle = leafCol;
+      roundRectPath(c, -38 - swingShift * 0.4, -52, 19 * swingScale, 66, 3); c.fill(); c.stroke();
+      // Bottom/Right Door Leaf
+      roundRectPath(c, -19 + (19 * (1 - swingScale)) + swingShift * 0.4, -52, 19 * swingScale, 66, 3); c.fill(); c.stroke();
+
+      // Brass Door Rings/Handles when mostly closed
+      if (openProg < 0.6) {
+        c.fillStyle = '#F5D15B';
+        c.beginPath(); c.arc(-22 - swingShift * 0.2, -16, 2.6, 0, Math.PI * 2); c.fill();
+        c.beginPath(); c.arc(-16 + swingShift * 0.2, -16, 2.6, 0, Math.PI * 2); c.fill();
+      }
+      c.restore();
+    }
+
+    function renderScene2D(time) {
+      ctx.clearRect(0, 0, viewW, viewH);
+
+      const lvl = currentLevel();
+      const topo = currentTopo();
+      const activeChars = getActiveChars(lvl, GameState.waveIdx);
+      const effPlace = getEffectivePlacement();
+
+      // Venue Theme Palettes (All Matte Vintage Cozy!)
+      const palettes = {
+        dining:    { floor: '#C9A87C', tile: '#BD9B6F', wall: '#E3D7BF', sideWall: '#CFC1A5', carpet: '#963F4E', trim: '#D4A34C' },
+        camelot:   { floor: '#7D8496', tile: '#6F7688', wall: '#9A9EB0', sideWall: '#84899C', carpet: '#384A73', trim: '#D4A34C' },
+        courtyard: { floor: '#E8E3D5', tile: '#9AB8A6', wall: '#789E81', sideWall: '#668A6E', carpet: '#D4C29A', trim: '#5E8266' },
+        tavern:    { floor: '#9E744C', tile: '#8E6640', wall: '#D2BC9E', sideWall: '#BC9F7B', carpet: '#8C3F3F', trim: '#D4A34C' },
+        cathedral: { floor: '#E3DAC6', tile: '#D4C8B0', wall: '#EBE3D3', sideWall: '#D8CEBA', carpet: '#6B3D78', trim: '#E5BD5C' }
+      };
+      const pal = palettes[lvl.theme] || palettes.dining;
+
+      // 1. Exterior Surroundings for Courtyard Garden (Open-air Gazebo Look!)
+      const tl = worldToScreen(-390, -255);
+      const br = worldToScreen(390, 278);
+      const stageW = br.x - tl.x, stageH = br.y - tl.y;
+      const s = tl.s;
+
+      if (lvl.theme === 'courtyard') {
+        const lawnTl = worldToScreen(-455, -300);
+        const lawnBr = worldToScreen(455, 325);
+        ctx.save();
+        ctx.fillStyle = '#4B6B53';
+        ctx.strokeStyle = INK; ctx.lineWidth = 3;
+        roundRectPath(ctx, lawnTl.x, lawnTl.y, lawnBr.x - lawnTl.x, lawnBr.y - lawnTl.y, 32 * s);
+        ctx.fill(); ctx.stroke();
+        // Garden Stepping Stones & Outer Rose Bushes + Lantern Posts
+        [[-415, -210], [415, -210], [-415, 110], [415, 110], [0, -278], [260, 295]].forEach(([gx, gy]) => {
+          const gp = worldToScreen(gx, gy);
+          ctx.fillStyle = '#3C5944';
+          ctx.beginPath(); ctx.arc(gp.x, gp.y, 22 * s, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#E8799D';
+          ctx.beginPath(); ctx.arc(gp.x - 6 * s, gp.y - 4 * s, 4.5 * s, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(gp.x + 7 * s, gp.y + 4 * s, 4.5 * s, 0, Math.PI * 2); ctx.fill();
+        });
+        // Garden Path Stones at Bottom-Left Leading to Entrance
+        [-385, -345].forEach((px, pi) => {
+          const sp = worldToScreen(px, 240 + pi * 12);
+          ctx.fillStyle = '#C7C1B2';
+          ctx.beginPath(); ctx.ellipse(sp.x, sp.y, 16 * s, 9 * s, 0.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        });
+        ctx.restore();
+      }
+
+      // Diorama Base Shadow & Rim
+      ctx.fillStyle = 'rgba(45, 49, 66, 0.24)';
+      roundRectPath(ctx, tl.x - 10 * s, tl.y + 18 * s, stageW + 20 * s, stageH + 18 * s, 26 * s);
+      ctx.fill();
+
+      ctx.strokeStyle = INK; ctx.lineWidth = 3.2;
+      ctx.fillStyle = lvl.theme === 'courtyard' ? '#8C948A' : (lvl.theme === 'cathedral' ? '#B8A88A' : '#6E4C36');
+      roundRectPath(ctx, tl.x - 12 * s, tl.y - 12 * s, stageW + 24 * s, stageH + 34 * s, 24 * s);
+      ctx.fill(); ctx.stroke();
+
+      // Main Room Floor
+      ctx.fillStyle = pal.floor;
+      roundRectPath(ctx, tl.x, tl.y, stageW, stageH, 16 * s);
+      ctx.fill(); ctx.stroke();
+
+      ctx.save();
+      roundRectPath(ctx, tl.x, tl.y, stageW, stageH, 16 * s);
+      ctx.clip();
+
+      // Distinct Floor Patterns per Venue!
+      if (lvl.theme === 'dining') {
+        // Herringbone Parquet Wood Floor!
+        ctx.strokeStyle = pal.tile; ctx.lineWidth = 2 * s;
+        const pw = 36 * s, ph = 18 * s;
+        for (let r = 0; r < 32; r++) {
+          for (let c = 0; c < 24; c++) {
+            ctx.strokeRect(tl.x + c * pw + (r % 2) * (pw * 0.5), tl.y + r * ph, pw, ph);
+          }
+        }
+      } else if (lvl.theme === 'tavern') {
+        // Long Tavern Wood Planks + Nail Dots!
+        ctx.strokeStyle = '#6E4C32'; ctx.lineWidth = 2 * s;
+        const plankH = 28 * s;
+        for (let r = 0; r < 22; r++) {
+          const py = tl.y + r * plankH;
+          ctx.beginPath(); ctx.moveTo(tl.x, py); ctx.lineTo(tl.x + stageW, py); ctx.stroke();
+          ctx.fillStyle = '#593D26';
+          for (let c = 1; c < 8; c++) {
+            ctx.beginPath(); ctx.arc(tl.x + c * 110 * s + (r % 2) * 55 * s, py + plankH * 0.5, 1.8 * s, 0, Math.PI * 2); ctx.fill();
+          }
+        }
+      } else {
+        // Stone / Marble Checkerboard Tiles
+        ctx.fillStyle = pal.tile;
+        const tileSz = lvl.theme === 'camelot' ? 64 * s : 48 * s;
+        for (let gx = 0; gx < 18; gx++) {
+          for (let gy = 0; gy < 14; gy++) {
+            if ((gx + gy) % 2 === 0) ctx.fillRect(tl.x + gx * tileSz, tl.y + gy * tileSz, tileSz - 2, tileSz - 2);
+          }
+        }
+      }
+
+      // Connected 3-Sided Cutaway Walls (Left Wall + Back Wall + Right Wall Flush!)
+      const wallBot = worldToScreen(0, -168).y;
+      const wallLeftIn = worldToScreen(-318, -168).x;
+      const wallRightIn = worldToScreen(318, -168).x;
+
+      ctx.fillStyle = pal.wall;
+      ctx.fillRect(tl.x, tl.y, stageW, wallBot - tl.y);
+      ctx.strokeStyle = INK; ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.moveTo(wallLeftIn, wallBot); ctx.lineTo(wallRightIn, wallBot); ctx.stroke();
+
+      // Left & Right Angled Walls (or Low Garden Hedge/Balustrade for Courtyard!)
+      ctx.fillStyle = pal.sideWall;
+      ctx.beginPath();
+      ctx.moveTo(tl.x, tl.y); ctx.lineTo(wallLeftIn, wallBot);
+      ctx.lineTo(wallLeftIn, tl.y + stageH); ctx.lineTo(tl.x, tl.y + stageH);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(tl.x + stageW, tl.y); ctx.lineTo(wallRightIn, wallBot);
+      ctx.lineTo(wallRightIn, tl.y + stageH); ctx.lineTo(tl.x + stageW, tl.y + stageH);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+
+      // Venue-Specific Wall & Room Architecture!
+      const thrPos = worldToScreen(0, -168);
+      drawThroneWallBackdrop(ctx, lvl.theme, thrPos.x, thrPos.y, s);
+
+      if (lvl.theme === 'dining') {
+        // Subtle Wallpaper Stripes + Royal Portraits + Golden Plate Cabinet!
+        ctx.fillStyle = 'rgba(212, 163, 76, 0.14)';
+        for (let sx = wallLeftIn; sx < wallRightIn; sx += 24 * s) ctx.fillRect(sx, tl.y, 10 * s, wallBot - tl.y);
+        [-200, 200].forEach((bx, bi) => {
+          const p = worldToScreen(bx, -212);
+          ctx.fillStyle = '#6E4C36'; roundRectPath(ctx, p.x - 28 * s, p.y - 26 * s, 56 * s, 44 * s, 6 * s); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = bi === 0 ? '#93C5FD' : '#FCA5A5';
+          roundRectPath(ctx, p.x - 22 * s, p.y - 20 * s, 44 * s, 32 * s, 3 * s); ctx.fill(); ctx.stroke();
+          // Mini Crown inside portrait!
+          ctx.fillStyle = '#EAB308';
+          ctx.beginPath(); ctx.arc(p.x, p.y - 4 * s, 7 * s, 0, Math.PI * 2); ctx.fill();
+        });
+        // China Cabinet with Golden Plates on back right
+        const cb = worldToScreen(270, -168);
+        ctx.fillStyle = '#7D5136';
+        roundRectPath(ctx, cb.x - 22 * s, cb.y - 54 * s, 44 * s, 54 * s, 6 * s); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#F5D15B';
+        [-10, 10].forEach(ox => {
+          ctx.beginPath(); ctx.arc(cb.x + ox * s, cb.y - 38 * s, 6 * s, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(cb.x + ox * s, cb.y - 20 * s, 6 * s, 0, Math.PI * 2); ctx.fill();
+        });
+      } else if (lvl.theme === 'camelot') {
+        // Castle Brick Texture + Knight Armors + Crossed Swords + Wall Torches!
+        ctx.strokeStyle = 'rgba(45,49,66,0.22)'; ctx.lineWidth = 1.6 * s;
+        for (let by = tl.y + 16 * s; by < wallBot; by += 18 * s) {
+          ctx.beginPath(); ctx.moveTo(wallLeftIn, by); ctx.lineTo(wallRightIn, by); ctx.stroke();
+        }
+        ctx.strokeStyle = INK; ctx.lineWidth = 2.6;
+        // Knight Armors Standing Guard at Back Corners
+        [-272, 272].forEach(kx => {
+          const kp = worldToScreen(kx, -166);
+          ctx.fillStyle = '#94A3B8';
+          roundRectPath(ctx, kp.x - 13 * s, kp.y - 34 * s, 26 * s, 34 * s, 6 * s); ctx.fill(); ctx.stroke();
+          ctx.beginPath(); ctx.arc(kp.x, kp.y - 44 * s, 11 * s, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#3B82F6';
+          ctx.beginPath(); ctx.ellipse(kp.x, kp.y - 56 * s, 6 * s, 4 * s, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        });
+        // Crossed Swords & Shields + Torches
+        [-185, 185].forEach(bx => {
+          const p = worldToScreen(bx, -208);
+          ctx.lineWidth = 3 * s;
+          ctx.beginPath(); ctx.moveTo(p.x - 22 * s, p.y - 22 * s); ctx.lineTo(p.x + 22 * s, p.y + 22 * s); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(p.x + 22 * s, p.y - 22 * s); ctx.lineTo(p.x - 22 * s, p.y + 22 * s); ctx.stroke();
+          ctx.fillStyle = '#8D99AE'; ctx.lineWidth = 2.5;
+          ctx.beginPath(); cShield(ctx, p.x, p.y, s); ctx.fill(); ctx.stroke();
+        });
+        [-115, 115].forEach(tx => {
+          const tp = worldToScreen(tx, -198);
+          ctx.fillStyle = '#6E4C36'; ctx.fillRect(tp.x - 3 * s, tp.y, 6 * s, 18 * s);
+          ctx.fillStyle = '#FB923C'; ctx.beginPath(); ctx.arc(tp.x, tp.y - 3 * s, 6 * s + Math.sin(time * 10 + tx) * 1.5, 0, Math.PI * 2); ctx.fill();
+        });
+      } else if (lvl.theme === 'courtyard') {
+        // Rose Bushes, Marble Balustrade Rail, Garden Lanterns & Glowing Fireflies!
+        [[-265, -148], [265, -148], [265, 222]].forEach(([bx, by]) => {
+          const p = worldToScreen(bx, by);
+          ctx.fillStyle = '#4F8055'; ctx.beginPath(); ctx.arc(p.x, p.y, 24 * s, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#F472B6';
+          ctx.beginPath(); ctx.arc(p.x - 7 * s, p.y - 4 * s, 4.5 * s, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(p.x + 8 * s, p.y + 3 * s, 4.5 * s, 0, Math.PI * 2); ctx.fill();
+        });
+        // Garden Fireflies Floating Gently!
+        for (let fi = 0; fi < 7; fi++) {
+          const fx = Math.sin(time * 0.9 + fi * 1.7) * 260;
+          const fy = Math.cos(time * 0.7 + fi * 2.1) * 180;
+          const fp2 = worldToScreen(fx, fy);
+          ctx.fillStyle = `rgba(253, 224, 71, ${0.45 + 0.45 * Math.sin(time * 4 + fi)})`;
+          ctx.beginPath(); ctx.arc(fp2.x, fp2.y, 3.2 * s, 0, Math.PI * 2); ctx.fill();
+        }
+      } else if (lvl.theme === 'tavern') {
+        // Tudor Half-Timber Beams + Bar Counter & Wine Rack + Oak Beer Kegs + Festive Bunting Flags!
+        ctx.strokeStyle = '#6E4C36'; ctx.lineWidth = 6 * s;
+        for (let tx = -260; tx <= 260; tx += 130) {
+          const bp = worldToScreen(tx, -168);
+          ctx.beginPath(); ctx.moveTo(bp.x, tl.y); ctx.lineTo(bp.x, bp.y); ctx.stroke();
+        }
+        ctx.strokeStyle = INK; ctx.lineWidth = 2.5;
+        // Bar Counter & Colorful Wine Bottles on Back Left
+        const barP = worldToScreen(-215, -168);
+        ctx.fillStyle = '#754C2E';
+        roundRectPath(ctx, barP.x - 52 * s, barP.y - 26 * s, 104 * s, 28 * s, 6 * s); ctx.fill(); ctx.stroke();
+        const bCols = ['#EF4444', '#22C55E', '#F59E0B', '#3B82F6'];
+        for (let bi = 0; bi < 4; bi++) {
+          ctx.fillStyle = bCols[bi];
+          roundRectPath(ctx, barP.x - 36 * s + bi * 22 * s, barP.y - 44 * s, 9 * s, 18 * s, 3 * s); ctx.fill(); ctx.stroke();
+        }
+        // Oak Wine/Ale Kegs with Brass Taps on Back Right
+        [185, 240].forEach(bx => {
+          const p = worldToScreen(bx, -168);
+          ctx.fillStyle = '#825736';
+          roundRectPath(ctx, p.x - 18 * s, p.y - 36 * s, 36 * s, 38 * s, 10 * s); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#475569';
+          ctx.fillRect(p.x - 18 * s, p.y - 26 * s, 36 * s, 4 * s);
+          ctx.fillRect(p.x - 18 * s, p.y - 11 * s, 36 * s, 4 * s);
+          ctx.fillStyle = '#EAB308'; ctx.beginPath(); ctx.arc(p.x, p.y - 18 * s, 3.5 * s, 0, Math.PI * 2); ctx.fill();
+        });
+        // Festive Triangle Bunting Flags Across Corners
+        const fCols = ['#E11D48', '#F59E0B', '#3B82F6', '#22C55E'];
+        for (let fi = 0; fi < 10; fi++) {
+          const fx = -280 + fi * 62;
+          const fy = -228 + Math.sin(fi * 0.7) * 8;
+          const fp3 = worldToScreen(fx, fy);
+          ctx.fillStyle = fCols[fi % fCols.length];
+          ctx.beginPath(); ctx.moveTo(fp3.x - 12 * s, fp3.y); ctx.lineTo(fp3.x + 12 * s, fp3.y); ctx.lineTo(fp3.x, fp3.y + 18 * s); ctx.closePath();
+          ctx.fill(); ctx.stroke();
+        }
+      } else if (lvl.theme === 'cathedral') {
+        // 4 Roman Marble Pillars + Golden Royal Banners!
+        [[-220, -168], [220, -168], [-255, 165], [255, 165]].forEach(([px, py]) => {
+          const p = worldToScreen(px, py);
+          ctx.fillStyle = '#EDE8DA';
+          const topY = py < 0 ? tl.y : p.y - 90 * s;
+          roundRectPath(ctx, p.x - 14 * s, topY, 28 * s, p.y - topY, 4 * s); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#D4A34C';
+          roundRectPath(ctx, p.x - 18 * s, p.y - 10 * s, 36 * s, 10 * s, 3 * s); ctx.fill(); ctx.stroke();
+        });
+      }
+      function cShield(c, x, y, sc) {
+        c.moveTo(x - 15 * sc, y - 16 * sc); c.lineTo(x + 15 * sc, y - 16 * sc);
+        c.lineTo(x + 15 * sc, y + 4 * sc); c.lineTo(x, y + 18 * sc); c.lineTo(x - 15 * sc, y + 4 * sc);
+        c.closePath();
+      }
+
+      // Carpet (Round Circle Carpet with Crown Motifs for Round Tables, Runner for Rect/Oval!)
+      if (topo.tableShape === 'round') {
+        const cp = worldToScreen(0, topo.tableBox.cy);
+        const cr = (topo.tableBox.w * 0.86) * s;
+        ctx.fillStyle = pal.trim; ctx.beginPath(); ctx.ellipse(cp.x, cp.y, cr + 7 * s, cr * 0.85 + 7 * s, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = pal.carpet; ctx.beginPath(); ctx.ellipse(cp.x, cp.y, cr, cr * 0.85, 0, 0, Math.PI * 2); ctx.fill();
+        // Decorative inner ring on round carpet
+        ctx.strokeStyle = pal.trim; ctx.lineWidth = 2.5 * s;
+        ctx.beginPath(); ctx.ellipse(cp.x, cp.y, cr * 0.85, cr * 0.72, 0, 0, Math.PI * 2); ctx.stroke();
+      } else {
+        const cpT = worldToScreen(-98, -166);
+        const cpB = worldToScreen(98, 192);
+        ctx.fillStyle = pal.trim; roundRectPath(ctx, cpT.x - 5 * s, cpT.y, (cpB.x - cpT.x) + 10 * s, cpB.y - cpT.y, 10 * s); ctx.fill();
+        ctx.fillStyle = pal.carpet; roundRectPath(ctx, cpT.x, cpT.y, cpB.x - cpT.x, cpB.y - cpT.y, 8 * s); ctx.fill();
+      }
+
+      // Walkway Mat + Animated Swinging Entrance Archway at Bottom-Left!
+      const wkL = worldToScreen(-310, 198);
+      const wkR = worldToScreen(155, 256);
+      ctx.fillStyle = lvl.theme === 'cathedral' ? '#8A4F9E' : '#D4C29A';
+      ctx.strokeStyle = lvl.theme === 'cathedral' ? '#E5BD5C' : '#8C7A5B'; ctx.lineWidth = 2.5;
+      roundRectPath(ctx, wkL.x, wkL.y, wkR.x - wkL.x, wkR.y - wkL.y, 14 * s);
+      ctx.fill(); ctx.stroke();
+
+      const entPos = worldToScreen(-318, 224);
+      drawAnimatedEntranceDoor(ctx, lvl.theme, entPos.x, entPos.y, s, GameState.doorOpenProgress);
+
+      // Soft Matte Radial Glows (Zero Glare)
+      if (GameState.env.fireHot) {
+        const fg = worldToScreen(-200, 10);
+        const rad = ctx.createRadialGradient(fg.x - 90 * s, fg.y, 10 * s, fg.x, fg.y, 230 * s);
+        rad.addColorStop(0, 'rgba(251, 146, 60, 0.16)'); rad.addColorStop(1, 'rgba(251, 146, 60, 0)');
+        ctx.fillStyle = rad; ctx.fillRect(tl.x, tl.y, stageW, stageH);
+      }
+      if (GameState.env.windowOpen) {
+        const wg = worldToScreen(200, 10);
+        const rad = ctx.createRadialGradient(wg.x + 90 * s, wg.y, 10 * s, wg.x, wg.y, 230 * s);
+        rad.addColorStop(0, 'rgba(96, 165, 250, 0.15)'); rad.addColorStop(1, 'rgba(96, 165, 250, 0)');
+        ctx.fillStyle = rad; ctx.fillRect(tl.x, tl.y, stageW, stageH);
+      }
+
+      ctx.restore(); // End Floor Clip
+
+      // 2. Embedded Fireplace (Left Angled Wall) & Embedded Window (Right Angled Wall)
+      drawEmbeddedFireplace(ctx, -346, 8, s, time, lvl.theme);
+      drawEmbeddedWindow(ctx, 346, 8, s, time, lvl.theme);
+
+      // 3. Seat Drop Targets & Hover Highlights (Only Highlight Rings, NO Seat Numbers!)
+      const activeHoverSeat = GameState.drag.active ? GameState.drag.previewSeatIdx : GameState.hoveredSeatIdx;
+      const adjSet = activeHoverSeat !== null ? new Set(topo.adj[activeHoverSeat]) : new Set();
+      const oppIdx = activeHoverSeat !== null ? topo.opp[activeHoverSeat] : null;
+
+      lvl.seats.forEach((seat, idx) => {
+        const coord = topo.coords[idx];
+        const sp = worldToScreen(coord.x, coord.y + 10);
+        const occ = effPlace[idx];
+
+        let ringCol = null, ringW = 3;
+        if (GameState.hintSeatIdx === idx) { ringCol = '#F5D15B'; ringW = 4.5; }
+        else if (activeHoverSeat === idx) { ringCol = '#F5D15B'; ringW = 4.2; }
+        else if (occ) {
+          const ev = evaluateCharacter(occ, lvl, effPlace, topo, GameState.env, activeChars);
+          ringCol = ev.mood === 'happy' ? 'rgba(74, 222, 128, 0.78)' : (ev.mood === 'unhappy' ? 'rgba(248, 113, 113, 0.85)' : 'rgba(251, 191, 36, 0.65)');
+        } else if (adjSet.has(idx) || oppIdx === idx) {
+          ringCol = 'rgba(96, 165, 250, 0.72)';
+        } else if (GameState.drag.active || GameState.selectedCharId) {
+          ringCol = 'rgba(245, 209, 91, 0.45)';
+        }
+
+        if (ringCol) {
+          ctx.save();
+          ctx.strokeStyle = ringCol; ctx.lineWidth = ringW;
+          ctx.beginPath(); ctx.ellipse(sp.x, sp.y + 4 * s, 28 * s, 15 * s, 0, 0, Math.PI * 2); ctx.stroke();
+          ctx.restore();
+        }
+      });
+
+      // 4. 2.5D Depth Pass: Chair Backs -> Seated Chibis (Non-Foot) -> Banquet Table (Rect/Round/Oval) -> Foot Chibi -> Foot Chair Front
+      lvl.seats.forEach((seat, idx) => {
+        const coord = topo.coords[idx];
+        const sp = worldToScreen(coord.x, coord.y);
+        drawChairBack2D(ctx, seat, coord, sp.x, sp.y, s, GameState.chairSquash[idx] || 0);
+      });
+
+      lvl.seats.forEach((seat, idx) => {
+        if (seat.role === 'foot') return;
+        const cId = effPlace[idx];
+        if (!cId || !GameState.charVisuals[cId]) return;
+        const v = GameState.charVisuals[cId];
+        const p = worldToScreen(v.x, v.y);
+        drawVectorChibi(ctx, cId, p.x, p.y, s, v, time, topo.coords[idx].facing);
+      });
+
+      // 5. Diverse Table Shapes (Rect / Round / Oval!) + Royal Emblem + Food Props + Candelabra
+      const tb = topo.tableBox;
+      const tTopL = worldToScreen(-tb.w / 2, tb.cy - tb.h / 2);
+      const tBotR = worldToScreen(tb.w / 2, tb.cy + tb.h / 2);
+      const tw = tBotR.x - tTopL.x, th = tBotR.y - tTopL.y;
+      const tc = worldToScreen(0, tb.cy);
+
+      ctx.save();
+      ctx.strokeStyle = INK; ctx.lineWidth = 3;
+      if (topo.tableShape === 'round') {
+        const rx = tw / 2, ry = th * 0.46;
+        ctx.fillStyle = 'rgba(45, 49, 66, 0.25)';
+        ctx.beginPath(); ctx.ellipse(tc.x + 3 * s, tc.y + 18 * s, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = lvl.theme === 'cathedral' ? '#A6833A' : '#6B442A';
+        ctx.beginPath(); ctx.ellipse(tc.x, tc.y + 10 * s, rx, ry, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = lvl.theme === 'cathedral' ? '#DFD4BA' : '#9C6B43';
+        ctx.beginPath(); ctx.ellipse(tc.x, tc.y, rx, ry, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        // Carved Inner Round Table Emblem (Excalibur Star for Camelot, Floral Gold Trim for Cathedral!)
+        ctx.strokeStyle = '#D4A34C'; ctx.lineWidth = 2.5 * s;
+        ctx.beginPath(); ctx.ellipse(tc.x, tc.y, rx * 0.52, ry * 0.52, 0, 0, Math.PI * 2); ctx.stroke();
+        if (lvl.theme === 'camelot') {
+          ctx.strokeStyle = 'rgba(212, 163, 76, 0.55)'; ctx.lineWidth = 2 * s;
+          ctx.beginPath(); ctx.moveTo(tc.x, tc.y - ry * 0.45); ctx.lineTo(tc.x, tc.y + ry * 0.45);
+          ctx.moveTo(tc.x - rx * 0.45, tc.y); ctx.lineTo(tc.x + rx * 0.45, tc.y); ctx.stroke();
+        } else if (lvl.theme === 'cathedral') {
+          ctx.fillStyle = '#F472B6';
+          for (let fi = 0; fi < 8; fi++) {
+            const a = (fi / 8) * Math.PI * 2;
+            ctx.beginPath(); ctx.arc(tc.x + Math.cos(a) * rx * 0.88, tc.y + Math.sin(a) * ry * 0.88, 4 * s, 0, Math.PI * 2); ctx.fill();
+          }
+        }
+      } else if (topo.tableShape === 'oval') {
+        const rx = tw * 0.52, ry = th * 0.5;
+        ctx.fillStyle = 'rgba(45, 49, 66, 0.24)';
+        ctx.beginPath(); ctx.ellipse(tc.x + 3 * s, tc.y + 18 * s, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#6E4F3A';
+        ctx.beginPath(); ctx.ellipse(tc.x, tc.y + 10 * s, rx, ry, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#DFD2B8'; // Garden Linen Tablecloth!
+        ctx.beginPath(); ctx.ellipse(tc.x, tc.y, rx, ry, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#77A99A';
+        ctx.beginPath(); ctx.ellipse(tc.x, tc.y, rx * 0.45, ry * 0.72, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      } else {
+        ctx.fillStyle = 'rgba(45, 49, 66, 0.24)';
+        roundRectPath(ctx, tTopL.x + 4 * s, tTopL.y + 18 * s, tw, th, 14 * s); ctx.fill();
+        ctx.fillStyle = '#6B442A';
+        roundRectPath(ctx, tTopL.x, tTopL.y + 10 * s, tw, th, 14 * s); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#9C6B43';
+        roundRectPath(ctx, tTopL.x, tTopL.y, tw, th, 14 * s); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = pal.carpet;
+        roundRectPath(ctx, tTopL.x + tw * 0.32, tTopL.y + 8 * s, tw * 0.36, th - 16 * s, 8 * s); ctx.fill(); ctx.stroke();
+      }
+      ctx.restore();
+
+      // Food Dishes on Table
+      lvl.seats.forEach((seat, idx) => {
+        const coord = topo.coords[idx];
+        const factorX = topo.tableShape === 'round' ? 0.62 : 0.56;
+        const factorY = topo.tableShape === 'round' ? 0.58 : 0.62;
+        const fx = coord.x * factorX;
+        const fy = coord.y * factorY + (seat.role === 'head' ? 6 : (seat.role === 'foot' ? -14 : 0));
+        const fp2 = worldToScreen(fx, fy);
+        drawTableProp2D(ctx, seat.prop, fp2.x, fp2.y, s, time);
+      });
+
+      // Center Candelabra (Hover Golden Ring + Warm Glow + Smoke When Unlit)
+      if (GameState.env.candlesLit) {
+        const crad = ctx.createRadialGradient(tc.x, tc.y - 18 * s, 4 * s, tc.x, tc.y - 18 * s, 95 * s);
+        crad.addColorStop(0, 'rgba(245, 195, 75, 0.16)');
+        crad.addColorStop(1, 'rgba(245, 195, 75, 0)');
+        ctx.fillStyle = crad;
+        ctx.beginPath(); ctx.arc(tc.x, tc.y - 18 * s, 95 * s, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.save();
+      ctx.translate(tc.x, tc.y); ctx.scale(s, s);
+      if (GameState.hoveredEnvProp === 'candles') {
+        ctx.strokeStyle = '#F5D15B'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.ellipse(0, -8, 22, 14, 0, 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.strokeStyle = INK; ctx.lineWidth = 2;
+      ctx.fillStyle = '#D4A34C';
+      roundRectPath(ctx, -13, -5, 26, 6, 3); ctx.fill(); ctx.stroke();
+      roundRectPath(ctx, -3, -17, 6, 13, 2); ctx.fill(); ctx.stroke();
+      [-9, 0, 9].forEach((cx, ci) => {
+        ctx.fillStyle = '#F4ECD8';
+        roundRectPath(ctx, cx - 2.3, -25 - (ci === 1 ? 4 : 0), 4.6, 10, 2); ctx.fill(); ctx.stroke();
+        if (GameState.env.candlesLit) {
+          ctx.fillStyle = '#F2C15A';
+          ctx.beginPath(); ctx.ellipse(cx, -29 - (ci === 1 ? 4 : 0) + Math.sin(time * 12 + ci) * 0.8, 2.8, 4.6, 0, 0, Math.PI * 2); ctx.fill();
+        } else {
+          // Subtle white smoke wisp above extinguished candle!
+          ctx.strokeStyle = 'rgba(226, 232, 240, 0.6)'; ctx.lineWidth = 1.6;
+          const sy = -28 - (ci === 1 ? 4 : 0) - ((time * 12 + ci * 5) % 12);
+          ctx.beginPath(); ctx.moveTo(cx, sy); ctx.quadraticCurveTo(cx + 3, sy - 4, cx - 1, sy - 8); ctx.stroke();
+        }
+      });
+      ctx.restore();
+
+      // Foot Seat Character + Front Backrest
+      lvl.seats.forEach((seat, idx) => {
+        if (seat.role !== 'foot') return;
+        const cId = effPlace[idx];
+        if (cId && GameState.charVisuals[cId]) {
+          const v = GameState.charVisuals[cId];
+          const p = worldToScreen(v.x, v.y);
+          drawVectorChibi(ctx, cId, p.x, p.y, s, v, time, 'up');
+        }
+        const coord = topo.coords[idx];
+        const sp = worldToScreen(coord.x, coord.y);
+        drawChairFront2D(ctx, seat, coord, sp.x, sp.y, s, GameState.chairSquash[idx] || 0);
+      });
+
+      // Foreground Queue / Walking / Host / Dragged Chibis
+      const fgChars = [];
+      if (lvl.hostChar && !activeChars.includes(lvl.hostChar)) fgChars.push(lvl.hostChar);
+      activeChars.forEach(cId => {
+        const isDragged = GameState.drag.active && GameState.drag.charId === cId;
+        const isSeated = Object.values(effPlace).includes(cId);
+        if (isDragged || !isSeated || GameState.phase === 'cutscene_walk') fgChars.push(cId);
+      });
+      fgChars.sort((a, b) => {
+        if (GameState.drag.active && GameState.drag.charId === a) return 1;
+        if (GameState.drag.active && GameState.drag.charId === b) return -1;
+        return (GameState.charVisuals[a]?.y || 0) - (GameState.charVisuals[b]?.y || 0);
+      });
+      fgChars.forEach(cId => {
+        const v = GameState.charVisuals[cId];
+        if (!v) return;
+        const p = worldToScreen(v.x, v.y);
+        drawVectorChibi(ctx, cId, p.x, p.y, s, v, time, 'down');
+      });
+
+      // 6. Yellow Pointer Arrow Above Hovered/Selected/Dragged Character! (Exact Reference Style!)
+      if (GameState.screen === 'game' && GameState.phase === 'playing') {
+        const pointerTarget = GameState.drag.active
+          ? GameState.drag.charId
+          : (GameState.hoveredCharId || GameState.selectedCharId);
+        if (pointerTarget && GameState.charVisuals[pointerTarget]) {
+          const v = GameState.charVisuals[pointerTarget];
+          const p = worldToScreen(v.x, v.y - 52 - v.lift);
+          drawPointerArrow(ctx, p.x, p.y, s, time);
+        }
+      }
+
+      // 7. Particles (Dust Puffs, Golden Thumbs-Up Pop, Sparkles, Confetti)
+      GameState.particles.forEach(pt => {
+        const p = worldToScreen(pt.x, pt.y);
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, pt.life);
+        if (pt.kind === 'thumb') {
+          ctx.font = `700 ${Math.round(18 * s)}px Kanit`;
+          ctx.textAlign = 'center';
+          ctx.fillText('👍', p.x, p.y);
+        } else if (pt.kind === 'confetti') {
+          ctx.fillStyle = pt.color;
+          ctx.translate(p.x, p.y); ctx.rotate(pt.rot);
+          ctx.fillRect(-5 * s, -3 * s, 10 * s, 6 * s);
+        } else {
+          ctx.fillStyle = pt.color;
+          ctx.beginPath(); ctx.arc(p.x, p.y, pt.r * s, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore();
+      });
+
+      updateFloatingLayer2D();
+    }
+
+    // =========================================================================
+    // 6. STORY CUTSCENES, WALK-IN TRACKING & WAVE CHATTER
+    // =========================================================================
+
+    function getQueueStandPos(cId, activeChars, effPlace) {
+      const unseated = activeChars.filter(id =>
+        !Object.values(effPlace).includes(id) && !(GameState.drag.active && GameState.drag.charId === id)
+      );
+      const idx = unseated.indexOf(cId);
+      const spacing = 64;
+      const startX = -((unseated.length - 1) * spacing) / 2;
+      return { x: startX + idx * spacing, y: 224 };
+    }
+
+    function initVisualCharacters() {
+      const lvl = currentLevel(), topo = currentTopo();
+      GameState.charVisuals = {};
+      GameState.chairSquash = {};
+      const needed = new Set(Object.keys(lvl.rules));
+      if (lvl.hostChar) needed.add(lvl.hostChar);
+
+      needed.forEach(cId => {
+        GameState.charVisuals[cId] = {
+          x: -330, y: 224, lift: 0, squashY: 1, phase: Math.random() * 6,
+          mood: 'queue', expr: 'normal', seated: false, stepTimer: 0
+        };
+      });
+
+      if (lvl.hostChar && GameState.charVisuals[lvl.hostChar]) {
+        GameState.charVisuals[lvl.hostChar].x = -235;
+        GameState.charVisuals[lvl.hostChar].y = 224;
+        GameState.charVisuals[lvl.hostChar].expr = 'happy';
+      }
+
+      for (const sKey in lvl.lockedSeats) {
+        const cId = lvl.lockedSeats[sKey];
+        const coord = topo.coords[sKey];
+        if (GameState.charVisuals[cId]) {
+          GameState.charVisuals[cId].x = coord.x;
+          GameState.charVisuals[cId].y = coord.y;
+          GameState.charVisuals[cId].seated = true;
+        }
+      }
+    }
+
+    function startWaveCutscene(waveIdx) {
+      const lvl = currentLevel(), wave = lvl.waves[waveIdx];
+      GameState.phase = 'cutscene_walk';
+      GameState.walkingChars = [...wave.chars];
+      GameState.walkProgress = {};
+      GameState.doorTarget = 1;
+      GameState.doorOpenProgress = 0;
+      GameState.doorClosedTriggered = false;
+      wave.chars.forEach((cId, idx) => {
+        GameState.walkProgress[cId] = -0.35 - idx * 0.16; // Wait briefly for door to swing open!
+        const v = GameState.charVisuals[cId];
+        if (v) { v.x = -335; v.y = 224; v.expr = 'happy'; }
+      });
+
+      GameState.cutsceneBeats = wave.cutscene || [];
+      GameState.cutsceneBeatIdx = 0;
+      GameState.speechBubbleChar = null;
+      GameState.speechBubbleText = '';
+      GameState.chatterBubbles = {};
+
+      SoundFX.playDoorOpen();
+      document.getElementById('spiral-notepad').classList.add('hidden-in-cutscene');
+      document.getElementById('guest-info-card').classList.add('hidden');
+      document.getElementById('cutscene-bar').classList.remove('open');
+    }
+
+    function finishWalkInAndShowTalk() {
+      if (GameState.cutsceneBeats.length === 0) { enterPlayingPhase(); return; }
+      GameState.phase = 'cutscene_talk';
+      showCurrentCutsceneBeat();
+    }
+
+    function showCurrentCutsceneBeat() {
+      const beat = GameState.cutsceneBeats[GameState.cutsceneBeatIdx];
+      if (!beat) { enterPlayingPhase(); return; }
+      const def = CHARACTERS[beat.speaker];
+      GameState.speechBubbleChar = beat.speaker;
+      GameState.speechBubbleText = beat.text;
+      SoundFX.playTalk(beat.speaker);
+
+      document.getElementById('cutscene-portrait').style.background = def.color;
+      document.getElementById('cutscene-portrait').textContent = def.emoji;
+      document.getElementById('cutscene-name').textContent = def.name;
+      document.getElementById('cutscene-text').textContent = beat.text;
+      document.getElementById('btn-cutscene-next').textContent =
+        GameState.cutsceneBeatIdx < GameState.cutsceneBeats.length - 1 ? 'ถัดไป ▶' : 'เริ่มจัดที่นั่ง! ✨';
+      document.getElementById('cutscene-bar').classList.add('open');
+
+      const v = GameState.charVisuals[beat.speaker];
+      if (v) Camera2D.setMode('cutscene_speaker', v);
+    }
+
+    function advanceCutsceneBeat() {
+      if (GameState.phase === 'cutscene_walk') { finishWalkInAndShowTalk(); return; }
+      GameState.cutsceneBeatIdx++;
+      if (GameState.cutsceneBeatIdx < GameState.cutsceneBeats.length) showCurrentCutsceneBeat();
+      else enterPlayingPhase();
+    }
+
+    function enterPlayingPhase() {
+      GameState.phase = 'playing';
+      GameState.doorTarget = 0;
+      GameState.speechBubbleChar = null;
+      GameState.speechBubbleText = '';
+      document.getElementById('cutscene-bar').classList.remove('open');
+      document.getElementById('spiral-notepad').classList.remove('hidden-in-cutscene');
+      Camera2D.setMode('puzzle');
+      refreshAllUI();
+    }
+
+    // =========================================================================
+    // 7. POINTER INTERACTION (DRAG & DROP ON SCENE + ENV PROPS)
+    // =========================================================================
+
+    function findCharAtWorld(wx, wy) {
+      const activeChars = getActiveChars(currentLevel(), GameState.waveIdx);
+      for (let i = activeChars.length - 1; i >= 0; i--) {
+        const cId = activeChars[i];
+        const v = GameState.charVisuals[cId];
+        if (!v) continue;
+        if (Math.hypot(wx - v.x, wy - (v.y - 16)) < 32) return cId;
+      }
+      return null;
+    }
+
+    function findClosestSeatWorld(wx, wy, maxDist = 52) {
+      const coords = currentTopo().coords;
+      let best = null, bestD = maxDist;
+      coords.forEach((c, idx) => {
+        const d = Math.hypot(wx - c.x, wy - c.y);
+        if (d < bestD) { bestD = d; best = idx; }
+      });
+      return best;
+    }
+
+    function findEnvPropAtWorld(wx, wy) {
+      if (Math.hypot(wx - (-346), wy - 8) < 55) return 'fireplace';
+      if (Math.hypot(wx - 346, wy - 8) < 55) return 'window';
+      if (Math.hypot(wx - 0, wy - currentTopo().tableBox.cy) < 34) return 'candles';
+      return null;
+    }
+
+    function startCharacterDrag(charId, originSeatIdx, clientX, clientY) {
+      if (GameState.phase !== 'playing' || GameState.paused) return;
+      if (isCharLocked(charId)) {
+        GameState.focusedCharId = charId;
+        showToast(`🔒 ${CHARACTERS[charId].name} ประทับประจำที่แล้ว`);
+        refreshAllUI();
+        return;
+      }
+      const wPos = screenToWorld(clientX, clientY);
+      GameState.drag = {
+        active: false, charId, originSeatIdx, previewSeatIdx: originSeatIdx,
+        wx: wPos.x, wy: wPos.y, startX: clientX, startY: clientY
+      };
+      GameState.focusedCharId = charId;
+    }
+
+    canvas.addEventListener('pointerdown', (e) => {
+      if (GameState.screen !== 'game' || GameState.paused || GameState.phase !== 'playing') return;
+      SoundFX.init();
+      const wp = screenToWorld(e.clientX, e.clientY);
+
+      const hitChar = findCharAtWorld(wp.x, wp.y);
+      if (hitChar) {
+        let sIdx = null;
+        for (const k in GameState.placement) if (GameState.placement[k] === hitChar) { sIdx = Number(k); break; }
+        startCharacterDrag(hitChar, sIdx, e.clientX, e.clientY);
+        refreshAllUI();
+        return;
+      }
+
+      const envHit = findEnvPropAtWorld(wp.x, wp.y);
+      if (envHit) { toggleEnvProp(envHit); return; }
+
+      const seatHit = findClosestSeatWorld(wp.x, wp.y, 44);
+      if (seatHit !== null) handleSeatClick(seatHit);
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      if (GameState.screen !== 'game' || GameState.paused) return;
+      const wp = screenToWorld(e.clientX, e.clientY);
+      if (GameState.drag.charId) {
+        if (!GameState.drag.active && Math.hypot(e.clientX - GameState.drag.startX, e.clientY - GameState.drag.startY) > 5) {
+          GameState.drag.active = true;
+          SoundFX.playPickup();
+          canvas.classList.add('dragging-char');
+        }
+        if (GameState.drag.active) {
+          GameState.drag.wx = Math.max(-355, Math.min(355, wp.x));
+          GameState.drag.wy = Math.max(-210, Math.min(255, wp.y));
+          const near = findClosestSeatWorld(GameState.drag.wx, GameState.drag.wy, 52);
+          if (near !== GameState.drag.previewSeatIdx) {
+            GameState.drag.previewSeatIdx = near;
+            refreshAllUI();
+          }
+        }
+        return;
+      }
+
+      if (GameState.phase === 'playing') {
+        const hc = findCharAtWorld(wp.x, wp.y);
+        const hs = findClosestSeatWorld(wp.x, wp.y, 44);
+        const he = findEnvPropAtWorld(wp.x, wp.y);
+        if (hc !== GameState.hoveredCharId) {
+          GameState.hoveredCharId = hc;
+          if (hc) GameState.focusedCharId = hc;
+          renderBottomLeftCard();
+        }
+        GameState.hoveredSeatIdx = hs;
+        GameState.hoveredEnvProp = he;
+        canvas.classList.toggle('hover-interactive', hc !== null || hs !== null || he !== null);
+      }
+    });
+
+    window.addEventListener('pointerup', () => {
+      if (!GameState.drag.charId) return;
+      const d = GameState.drag;
+      canvas.classList.remove('dragging-char');
+      if (d.active) {
+        if (d.previewSeatIdx !== null && !isSeatLocked(d.previewSeatIdx)) {
+          placeCharacterOnSeat(d.charId, d.previewSeatIdx);
+        } else if (d.previewSeatIdx === null && d.originSeatIdx !== null) {
+          delete GameState.placement[d.originSeatIdx];
+          GameState.moves++;
+          SoundFX.playSwitch();
+        }
+      } else {
+        handleCharacterClick(d.charId);
+      }
+      GameState.drag = { active: false, charId: null, originSeatIdx: null, previewSeatIdx: null, wx: 0, wy: 215, startX: 0, startY: 0 };
+      refreshAllUI();
+    });
+
+    // =========================================================================
+    // 8. GAMEPLAY ACTIONS, PARTICLE FX, WAVE CHATTER & VICTORY
+    // =========================================================================
+
+    function spawnDustPuff(wx, wy) {
+      for (let i = 0; i < 5; i++) {
+        const ang = (i / 5) * Math.PI * 2;
+        GameState.particles.push({
+          kind: 'dust', x: wx + Math.cos(ang) * 10, y: wy + 8,
+          vx: Math.cos(ang) * 26, vy: Math.sin(ang) * 12 - 10,
+          r: 4.5, color: '#F4ECD8', life: 0.55
+        });
+      }
+    }
+
+    function spawnThumbsPop(wx, wy) {
+      GameState.particles.push({ kind: 'thumb', x: wx, y: wy - 44, vx: 0, vy: -32, r: 10, color: '#FACC15', life: 1.0 });
+      for (let i = 0; i < 4; i++) {
+        GameState.particles.push({
+          kind: 'spark', x: wx + (Math.random() - 0.5) * 26, y: wy - 38,
+          vx: (Math.random() - 0.5) * 28, vy: -38, r: 4, color: i % 2 === 0 ? '#F5D15B' : '#4ADE80', life: 0.85
+        });
+      }
+    }
+
+    function spawnVictoryConfetti() {
+      const cols = ['#E8C56B', '#D95B5B', '#6EE7B7', '#7DD3FC', '#F472B6'];
+      for (let i = 0; i < 75; i++) {
+        GameState.particles.push({
+          kind: 'confetti', x: (Math.random() - 0.5) * 440, y: -240 - Math.random() * 120,
+          vx: (Math.random() - 0.5) * 60, vy: 85 + Math.random() * 75,
+          rot: Math.random() * 6, vrot: (Math.random() - 0.5) * 7,
+          color: cols[i % cols.length], life: 5.0
+        });
+      }
+    }
+
+    function toggleEnvProp(propName) {
+      if (GameState.phase !== 'playing') return;
+      if (propName === 'window') {
+        GameState.env.windowOpen = !GameState.env.windowOpen;
+        SoundFX.playSwitch();
+      } else if (propName === 'fireplace') {
+        GameState.env.fireHot = !GameState.env.fireHot;
+        SoundFX.playSwitch();
+      } else if (propName === 'candles') {
+        GameState.env.candlesLit = !GameState.env.candlesLit;
+        SoundFX.playSwitch();
+      }
+      refreshAllUI();
+      checkMoodPopFeedback();
+    }
+
+    function placeCharacterOnSeat(charId, seatIdx) {
+      if (isSeatLocked(seatIdx)) { showToast('🔒 ที่นั่งนี้มีผู้ประทับประจำอยู่แล้ว'); return; }
+      let prevSeat = null;
+      for (const k in GameState.placement) if (GameState.placement[k] === charId) { prevSeat = Number(k); break; }
+      if (prevSeat === seatIdx) return;
+      const occupant = GameState.placement[seatIdx];
+      if (prevSeat !== null) delete GameState.placement[prevSeat];
+      if (occupant && prevSeat !== null && !isCharLocked(occupant)) GameState.placement[prevSeat] = occupant;
+
+      GameState.placement[seatIdx] = charId;
+      GameState.selectedCharId = null;
+      GameState.focusedCharId = charId;
+      GameState.moves++;
+      if (GameState.hintSeatIdx === seatIdx) GameState.hintSeatIdx = null;
+
+      if (GameState.charVisuals[charId]) GameState.charVisuals[charId].squashY = 0.62;
+      GameState.chairSquash[seatIdx] = 1.0; // Cushion squash bounce!
+      const coord = currentTopo().coords[seatIdx];
+      spawnDustPuff(coord.x, coord.y);
+      SoundFX.playPlace(charId);
+      checkMoodPopFeedback();
+    }
+
+    function handleCharacterClick(charId) {
+      if (isCharLocked(charId)) { GameState.focusedCharId = charId; refreshAllUI(); return; }
+      if (GameState.selectedCharId === charId) {
+        GameState.selectedCharId = null;
+      } else if (GameState.selectedCharId) {
+        let targetSeat = null;
+        for (const k in GameState.placement) if (GameState.placement[k] === charId) { targetSeat = Number(k); break; }
+        if (targetSeat !== null) { placeCharacterOnSeat(GameState.selectedCharId, targetSeat); refreshAllUI(); return; }
+        GameState.selectedCharId = charId; GameState.focusedCharId = charId;
+      } else {
+        GameState.selectedCharId = charId; GameState.focusedCharId = charId;
+        SoundFX.playPickup();
+      }
+      refreshAllUI();
+    }
+
+    function handleSeatClick(seatIdx) {
+      if (GameState.phase !== 'playing') return;
+      const occupant = GameState.placement[seatIdx];
+      const sel = GameState.selectedCharId;
+      if (sel) {
+        let prevSeat = null;
+        for (const k in GameState.placement) if (GameState.placement[k] === sel) { prevSeat = Number(k); break; }
+        if (prevSeat === seatIdx) {
+          delete GameState.placement[seatIdx]; GameState.selectedCharId = null; GameState.moves++; SoundFX.playSwitch();
+        } else {
+          placeCharacterOnSeat(sel, seatIdx);
+        }
+      } else if (occupant) {
+        handleCharacterClick(occupant); return;
+      } else {
+        const activeChars = getActiveChars(currentLevel(), GameState.waveIdx);
+        const firstQueued = activeChars.find(c => !Object.values(GameState.placement).includes(c));
+        if (firstQueued) placeCharacterOnSeat(firstQueued, seatIdx);
+      }
+      refreshAllUI();
+    }
+
+    function checkMoodPopFeedback() {
+      const lvl = currentLevel(), topo = currentTopo(), activeChars = getActiveChars(lvl, GameState.waveIdx);
+      let up = false, down = false;
+      activeChars.forEach(cId => {
+        const ev = evaluateCharacter(cId, lvl, GameState.placement, topo, GameState.env, activeChars);
+        const prev = GameState.prevMoods[cId];
+        if (ev.seated && ev.mood === 'happy' && prev !== 'happy') {
+          if (!up) { SoundFX.playThumbsUp(); up = true; }
+          const c = topo.coords[ev.seatIdx];
+          spawnThumbsPop(c.x, c.y);
+        } else if (ev.seated && ev.mood === 'unhappy' && prev !== 'unhappy') {
+          if (!down) { SoundFX.playThumbsDown(); down = true; }
+        }
+        GameState.prevMoods[cId] = ev.mood;
+      });
+    }
+
+    function confirmCurrentWave() {
+      if (GameState.phase !== 'playing') return;
+      const lvl = currentLevel(), topo = currentTopo(), activeChars = getActiveChars(lvl, GameState.waveIdx);
+      if (activeChars.some(c => !Object.values(GameState.placement).includes(c))) return;
+
+      const happyCount = activeChars.filter(c =>
+        evaluateCharacter(c, lvl, GameState.placement, topo, GameState.env, activeChars, true).mood === 'happy'
+      ).length;
+
+      if (happyCount / activeChars.length < 0.65) {
+        SoundFX.playThumbsDown();
+        showToast('⚠️ หลายคนยังไม่พอใจเลย ลองปรับที่นั่งหรือเปิด/ปิดหน้าต่างและเตาผิงดูก่อนนะ!');
+        return;
+      }
+
+      if (GameState.waveIdx < lvl.waves.length - 1) {
+        // Trigger Cute Mini Chatter Bubbles Over Seated Characters Before Next Wave Walks In!
+        GameState.phase = 'wave_chatter';
+        GameState.chatterTimer = 1.35;
+        GameState.chatterBubbles = {};
+        const seatedIds = Object.values(GameState.placement);
+        seatedIds.slice(0, 3).forEach((cId, i) => {
+          GameState.chatterBubbles[cId] = CHATTER_LINES[(i + GameState.waveIdx) % CHATTER_LINES.length];
+        });
+        SoundFX.playThumbsUp();
+        document.getElementById('spiral-notepad').classList.add('hidden-in-cutscene');
+        document.getElementById('guest-info-card').classList.add('hidden');
+      } else {
+        triggerStageCelebration(happyCount, activeChars.length);
+      }
+    }
+
+    function triggerStageCelebration(happyCount, totalCount) {
+      GameState.phase = 'celebrating';
+      const lvl = currentLevel();
+      const pct = Math.round((happyCount / totalCount) * 100);
+      const isPerfect = happyCount === totalCount;
+
+      document.getElementById('spiral-notepad').classList.add('hidden-in-cutscene');
+      document.getElementById('guest-info-card').classList.add('hidden');
+      Camera2D.setMode('celebration');
+      SoundFX.playVictory();
+      spawnVictoryConfetti();
+
+      const stars = isPerfect ? '👑 ⭐⭐⭐' : (pct >= 80 ? '⭐⭐' : '⭐');
+      const prev = GameState.completed[lvl.id];
+      if (!prev || pct >= prev.pct) GameState.completed[lvl.id] = { stars, pct, moves: GameState.moves };
+      if (GameState.levelIdx + 1 > GameState.unlockedMax) GameState.unlockedMax = Math.min(LEVELS.length - 1, GameState.levelIdx + 1);
+      writeSave();
+
+      setTimeout(() => {
+        document.getElementById('victory-emoji').textContent = isPerfect ? '👑🥂🎉' : '🍽️✨';
+        document.getElementById('victory-title').textContent = isPerfect ? `สมบูรณ์แบบ! "${lvl.title}"` : `ผ่าน "${lvl.title}" (${pct}%)`;
+        document.getElementById('victory-desc').textContent = isPerfect ? lvl.victoryStory : 'แขกส่วนใหญ่พอใจแล้ว ลองจัดใหม่เพื่อคว้า 👑 100% Perfect ได้นะ!';
+        document.getElementById('stat-satisfaction').textContent = `${pct}% (${happyCount}/${totalCount})`;
+        document.getElementById('stat-moves').textContent = GameState.moves;
+        document.getElementById('stat-stars').textContent = stars;
+        document.getElementById('btn-next-level').textContent = GameState.levelIdx < LEVELS.length - 1 ? `➡️ ฉากที่ ${GameState.levelIdx + 2}` : '🗺️ กลับฉากที่ 1';
+        document.getElementById('victory-modal').classList.add('open');
+      }, 1450);
+    }
+
+    function useHint() {
+      if (GameState.phase !== 'playing') return;
+      const lvl = currentLevel(), topo = currentTopo(), activeChars = getActiveChars(lvl, GameState.waveIdx);
+      let sol = solveCurrentWave(lvl, GameState.waveIdx, GameState.placement, GameState.env);
+      if (!sol) sol = solveCurrentWave(lvl, GameState.waveIdx, lvl.lockedSeats, GameState.env);
+      if (!sol) return;
+
+      if (sol.env.fireHot !== GameState.env.fireHot) {
+        GameState.hintsUsed++; SoundFX.playHint();
+        showToast(`💡 คำใบ้: คลิกเตาผิงฝั่งซ้ายเพื่อ "${sol.env.fireHot ? '🔥 จุดไฟเตาผิง' : '🪵 หรี่ไฟเตาผิง'}" ดูสิ!`);
+        return;
+      }
+      if (sol.env.windowOpen !== GameState.env.windowOpen) {
+        GameState.hintsUsed++; SoundFX.playHint();
+        showToast(`💡 คำใบ้: คลิกหน้าต่างฝั่งขวาเพื่อ "${sol.env.windowOpen ? '❄️ เปิดหน้าต่าง' : '🪟 ปิดหน้าต่าง'}" ดูสิ!`);
+        return;
+      }
+
+      for (const sKey in GameState.placement) {
+        const cId = GameState.placement[sKey];
+        if (!isCharLocked(cId) && sol.placement[sKey] !== cId) {
+          const tSeat = Number(Object.keys(sol.placement).find(k => sol.placement[k] === cId));
+          GameState.selectedCharId = cId; GameState.focusedCharId = cId;
+          GameState.hintSeatIdx = tSeat; GameState.hintTimer = 4.5; GameState.hintsUsed++;
+          SoundFX.playHint();
+          showToast(`💡 คำใบ้: ย้าย ${CHARACTERS[cId].name} ไปที่ "${topo.coords[tSeat].name}"`);
+          refreshAllUI(); return;
+        }
+      }
+
+      const unseated = activeChars.find(c => !Object.values(GameState.placement).includes(c));
+      if (unseated) {
+        const tSeat = Number(Object.keys(sol.placement).find(k => sol.placement[k] === unseated));
+        GameState.selectedCharId = unseated; GameState.focusedCharId = unseated;
+        GameState.hintSeatIdx = tSeat; GameState.hintTimer = 4.5; GameState.hintsUsed++;
+        SoundFX.playHint();
+        showToast(`💡 คำใบ้: ลาก ${CHARACTERS[unseated].name} ไปวางที่ "${topo.coords[tSeat].name}"`);
+        refreshAllUI();
+      }
+    }
+
+    function loadLevel(idx, skipCutscene = false) {
+      const lvl = LEVELS[idx];
+      GameState.screen = 'game';
+      GameState.paused = false;
+      GameState.levelIdx = idx;
+      GameState.waveIdx = 0;
+      GameState.placement = { ...lvl.lockedSeats };
+      GameState.env = { ...lvl.initialEnv };
+      GameState.selectedCharId = null;
+      GameState.focusedCharId = lvl.waves[0].chars[0];
+      GameState.hoveredCharId = null; GameState.hoveredSeatIdx = null;
+      GameState.moves = 0; GameState.hintsUsed = 0; GameState.hintSeatIdx = null;
+      GameState.prevMoods = {};
+      GameState.particles = [];
+
+      document.getElementById('intro-overlay').classList.remove('open');
+      document.getElementById('menu-overlay').classList.remove('open');
+      document.getElementById('map-modal').classList.remove('open');
+      document.getElementById('pause-modal').classList.remove('open');
+      document.getElementById('victory-modal').classList.remove('open');
+      document.getElementById('game-hud').classList.add('active');
+
+      initVisualCharacters();
+      renderTopWaveBar();
+      renderSpiralNotepad();
+      renderBottomLeftCard();
+
+      if (skipCutscene) enterPlayingPhase();
+      else startWaveCutscene(0);
+    }
+
+    // =========================================================================
+    // 9. UI UPDATERS (BOTTOM-LEFT TILTED CARD, SPIRAL NOTEPAD, TOP WAVE DOTS)
+    // =========================================================================
+
+    let toastTimeout = null;
+    function showToast(msg, duration = 3000) {
+      const el = document.getElementById('toast-banner');
+      el.textContent = msg; el.classList.add('show');
+      if (toastTimeout) clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => el.classList.remove('show'), duration);
+    }
+
+    function renderTopWaveBar() {
+      const lvl = currentLevel();
+      document.getElementById('hud-venue-name').textContent = `${lvl.mapIcon} ${lvl.title}`;
+      const row = document.getElementById('wave-dots-row');
+      let html = '';
+      lvl.waves.forEach((_, wi) => {
+        const cls = wi < GameState.waveIdx ? 'done' : (wi === GameState.waveIdx ? 'current' : '');
+        html += `<div class="wave-dot-wrap ${cls}"><div class="wave-dot ${cls}"></div><div class="wave-pointer-tri"></div></div>`;
+        if (wi < lvl.waves.length - 1) html += `<div class="wave-connector"></div>`;
+      });
+      row.innerHTML = html;
+    }
+
+    function renderSpiralNotepad() {
+      const lvl = currentLevel(), topo = currentTopo(), activeChars = getActiveChars(lvl, GameState.waveIdx);
+      const effPlace = getEffectivePlacement();
+
+      // Count total satisfied rules across all active seated guests vs total rules in level!
+      let satRules = 0;
+      const totalRules = getTotalRuleCountInLevel(lvl);
+      activeChars.forEach(cId => {
+        const ev = evaluateCharacter(cId, lvl, effPlace, topo, GameState.env, activeChars, false);
+        satRules += ev.ruleResults.filter(rr => rr.status === 'satisfied').length;
+      });
+      document.getElementById('notepad-score-text').textContent = `${satRules} / ${totalRules}`;
+
+      const unseatedCount = activeChars.filter(c => !Object.values(GameState.placement).includes(c)).length;
+      const btnConfirm = document.getElementById('btn-confirm-wave');
+      if (unseatedCount > 0) {
+        btnConfirm.disabled = true;
+        btnConfirm.className = '';
+        btnConfirm.textContent = `ยืนยัน`;
+      } else {
+        btnConfirm.disabled = false;
+        const happyCount = activeChars.filter(c =>
+          evaluateCharacter(c, lvl, GameState.placement, topo, GameState.env, activeChars, true).mood === 'happy'
+        ).length;
+        btnConfirm.className = happyCount === activeChars.length ? 'perfect-ready' : '';
+        btnConfirm.textContent = GameState.waveIdx === lvl.waves.length - 1 ? 'ยืนยัน ✨' : 'ยืนยัน';
+      }
+    }
+
+    function renderBottomLeftCard() {
+      const card = document.getElementById('guest-info-card');
+      if (GameState.phase !== 'playing') { card.classList.add('hidden'); return; }
+
+      const targetId = GameState.drag.active
+        ? GameState.drag.charId
+        : (GameState.hoveredCharId || GameState.selectedCharId);
+
+      if (!targetId || !CHARACTERS[targetId]) {
+        card.classList.add('hidden');
+        return;
+      }
+
+      const lvl = currentLevel(), topo = currentTopo(), activeChars = getActiveChars(lvl, GameState.waveIdx);
+      const effPlace = getEffectivePlacement();
+      const def = CHARACTERS[targetId];
+      const ev = evaluateCharacter(targetId, lvl, effPlace, topo, GameState.env, activeChars, false);
+
+      document.getElementById('card-char-name').textContent = `${def.emoji} ${def.name}`;
+      document.getElementById('card-char-role').textContent = def.roleTitle;
+      document.getElementById('card-rules-list').innerHTML = ev.ruleResults.map(rr => {
+        const cls = rr.status === 'satisfied' ? 'satisfied' : (rr.status === 'violated' ? 'violated' : '');
+        const sym = rr.status === 'satisfied' ? '✓' : (rr.status === 'violated' ? '✗' : '');
+        return `<div class="card-rule-line"><span class="rule-circle ${cls}">${sym}</span><span>${rr.rule.text}</span></div>`;
+      }).join('');
+
+      card.classList.remove('hidden');
+    }
+
+    function refreshAllUI() {
+      renderTopWaveBar();
+      renderSpiralNotepad();
+      renderBottomLeftCard();
+    }
+
+    function updateFloatingLayer2D() {
+      const layer = document.getElementById('floating-layer');
+      if (GameState.screen !== 'game') { layer.innerHTML = ''; return; }
+      let html = '';
+
+      if (GameState.phase === 'cutscene_talk' && GameState.speechBubbleChar) {
+        const v = GameState.charVisuals[GameState.speechBubbleChar];
+        if (v) {
+          const p = worldToScreen(v.x, v.y - 54);
+          html += `<div class="comic-wrap" style="left:${p.x}px; top:${p.y}px;">
+            <div class="speech-bubble-2d"><strong>${CHARACTERS[GameState.speechBubbleChar].emoji} ${CHARACTERS[GameState.speechBubbleChar].name}:</strong><br>${GameState.speechBubbleText}</div>
+          </div>`;
+        }
+      } else if (GameState.phase === 'wave_chatter') {
+        for (const cId in GameState.chatterBubbles) {
+          const v = GameState.charVisuals[cId];
+          if (!v) continue;
+          const p = worldToScreen(v.x, v.y - 52);
+          html += `<div class="comic-wrap" style="left:${p.x}px; top:${p.y}px;"><div class="chatter-pill">${GameState.chatterBubbles[cId]}</div></div>`;
+        }
+      }
+
+      layer.innerHTML = html;
+    }
+
+    function openKingdomMap() {
+      const list = document.getElementById('kingdom-map-list');
+      list.innerHTML = '';
+      LEVELS.forEach((lvl, idx) => {
+        const unlocked = idx <= GameState.unlockedMax;
+        const done = GameState.completed[lvl.id];
+        const node = document.createElement('div');
+        node.className = `map-node ${!unlocked ? 'locked' : ''} ${idx === GameState.levelIdx && GameState.screen === 'game' ? 'current' : ''}`;
+        node.innerHTML = `
+          <div style="display:flex; align-items:center; gap:10px;">
+            <span style="font-size:28px;">${unlocked ? lvl.mapIcon : '🔒'}</span>
+            <div>
+              <div style="font-weight:700; font-size:14px;">${idx + 1}. ${lvl.title}</div>
+              <div style="font-size:12px; color:#4a5063;">${lvl.subtitle}</div>
+            </div>
+          </div>
+          <div style="font-size:13.5px; font-weight:700; white-space:nowrap;">
+            ${done ? `${done.stars} (${done.pct}%)` : (unlocked ? 'เข้าเล่น →' : 'ล็อกอยู่')}
+          </div>
+        `;
+        if (unlocked) node.onclick = () => loadLevel(idx);
+        list.appendChild(node);
+      });
+      document.getElementById('map-modal').classList.add('open');
+    }
+
+    function enterMainMenu() {
+      GameState.screen = 'menu';
+      GameState.paused = false;
+      document.getElementById('intro-overlay').classList.remove('open');
+      document.getElementById('game-hud').classList.remove('active');
+      document.getElementById('cutscene-bar').classList.remove('open');
+      document.getElementById('pause-modal').classList.remove('open');
+      document.getElementById('victory-modal').classList.remove('open');
+      document.getElementById('menu-overlay').classList.add('open');
+      initVisualCharacters();
+      Camera2D.setMode('puzzle');
+    }
+
+    function startIntroSequence() {
+      GameState.screen = 'intro';
+      GameState.introTimer = 4.2;
+      document.getElementById('intro-overlay').classList.add('open');
+      document.getElementById('menu-overlay').classList.remove('open');
+      document.getElementById('game-hud').classList.remove('active');
+      initVisualCharacters();
+      Camera2D.setMode('puzzle');
+    }
+
+    // =========================================================================
+    // 10. MAIN 60FPS ANIMATION TICK (INTRO, MENU IDLE, GAMEPLAY & CAMERA FOLLOW)
+    // =========================================================================
+
+    let prevTime = performance.now();
+    function tick(now) {
+      requestAnimationFrame(tick);
+      const rawDt = Math.min(0.05, (now - prevTime) / 1000);
+      prevTime = now;
+      if (GameState.paused) return;
+
+      const dt = rawDt * GameState.animSpeed;
+      const t = now * 0.001;
+      Camera2D.update(dt);
+
+      // Update Seat Cushion Squash & Smooth Entrance Door Swing Animation!
+      for (const sKey in GameState.chairSquash) {
+        GameState.chairSquash[sKey] = Math.max(0, GameState.chairSquash[sKey] - dt * 4.5);
+      }
+      GameState.doorOpenProgress += (GameState.doorTarget - GameState.doorOpenProgress) * Math.min(1, dt * 7);
+
+      if (GameState.screen === 'intro') {
+        GameState.introTimer -= rawDt;
+        const pip = GameState.charVisuals['pippin'];
+        if (pip) {
+          const p = Math.min(1, (4.2 - GameState.introTimer) / 2.2);
+          pip.x = -290 + p * 290;
+          pip.y = 185 - Math.sin(p * Math.PI) * 30;
+          pip.lift = Math.abs(Math.sin(t * 14)) * 7;
+          pip.expr = 'happy';
+        }
+        if (GameState.introTimer <= 0) enterMainMenu();
+        renderScene2D(t);
+        return;
+      }
+
+      if (GameState.screen === 'menu') {
+        // Cozy animated background characters on Menu Screen!
+        const lvl = currentLevel();
+        Object.keys(GameState.charVisuals).forEach((cId, i) => {
+          const v = GameState.charVisuals[cId];
+          if (cId === 'arthur') { v.x = 0; v.y = -102; v.seated = true; v.expr = 'happy'; }
+          else {
+            v.seated = false;
+            v.x = -140 + i * 55 + Math.sin(t * 0.8 + i) * 18;
+            v.y = 220;
+            v.expr = 'happy';
+          }
+        });
+        renderScene2D(t);
+        return;
+      }
+
+      if (GameState.hintSeatIdx !== null) {
+        GameState.hintTimer -= rawDt;
+        if (GameState.hintTimer <= 0) GameState.hintSeatIdx = null;
+      }
+
+      const lvl = currentLevel(), topo = currentTopo(), activeChars = getActiveChars(lvl, GameState.waveIdx);
+      const effPlace = getEffectivePlacement();
+
+      // Phase: Wave Transition Chatter Bubbles
+      if (GameState.phase === 'wave_chatter') {
+        GameState.chatterTimer -= dt;
+        if (GameState.chatterTimer <= 0) {
+          GameState.chatterBubbles = {};
+          GameState.waveIdx++;
+          startWaveCutscene(GameState.waveIdx);
+          refreshAllUI();
+        }
+      } else if (GameState.phase === 'cutscene_walk') {
+        // Door swings open -> Characters walk in -> Door swings shut with dust & thud!
+        let allArrived = true;
+        let allClearedDoor = true;
+        let sumX = 0, sumY = 0, walkCount = 0;
+        GameState.walkingChars.forEach((cId, idx) => {
+          const v = GameState.charVisuals[cId];
+          if (!v) return;
+          const dest = getQueueStandPos(cId, activeChars, GameState.placement);
+          const prog = Math.min(1, (GameState.walkProgress[cId] || 0) + dt * 0.45);
+          GameState.walkProgress[cId] = prog;
+          if (prog < 1) allArrived = false;
+          if (prog < 0.25) allClearedDoor = false;
+
+          const p = Math.max(0, prog);
+          v.x = -335 + (dest.x - (-335)) * p;
+          v.y = 224 + (dest.y - 224) * p;
+          v.lift = p > 0 && p < 1 ? Math.abs(Math.sin(t * 14 + idx)) * 6 : 0;
+          v.expr = 'happy';
+          sumX += v.x; sumY += v.y; walkCount++;
+
+          v.stepTimer += dt;
+          if (v.stepTimer > 0.3 && p > 0.05 && p < 0.96) {
+            v.stepTimer = 0; SoundFX.playStep(); spawnDustPuff(v.x, v.y);
+          }
+        });
+        if (allClearedDoor && !GameState.doorClosedTriggered) {
+          GameState.doorClosedTriggered = true;
+          GameState.doorTarget = 0;
+          SoundFX.playDoorClose();
+          spawnDustPuff(-310, 224);
+        }
+        if (walkCount > 0) Camera2D.setMode('walk_follow', { x: sumX / walkCount, y: sumY / walkCount });
+        if (allArrived) {
+          GameState.walkingChars.forEach(cId => { if (GameState.charVisuals[cId]) GameState.charVisuals[cId].lift = 0; });
+          finishWalkInAndShowTalk();
+        }
+      } else {
+        activeChars.forEach(cId => {
+          const v = GameState.charVisuals[cId];
+          if (!v) return;
+          const isDragged = GameState.drag.active && GameState.drag.charId === cId;
+          const ev = evaluateCharacter(cId, lvl, effPlace, topo, GameState.env, activeChars);
+          v.mood = ev.mood;
+          v.seated = ev.seated;
+          v.expr = isDragged ? 'surprised' : (GameState.phase === 'cutscene_talk' && GameState.speechBubbleChar === cId ? 'happy' : ev.expression);
+
+          let tx, ty, tLift = 0;
+          if (isDragged) { tx = GameState.drag.wx; ty = GameState.drag.wy; tLift = 22; }
+          else if (ev.seated) { const coord = topo.coords[ev.seatIdx]; tx = coord.x; ty = coord.y; }
+          else { const qp = getQueueStandPos(cId, activeChars, effPlace); tx = qp.x; ty = qp.y; }
+
+          const k = Math.min(1, dt * 15);
+          v.x += (tx - v.x) * k;
+          v.y += (ty - v.y) * k;
+          v.lift += (tLift - v.lift) * k;
+          v.squashY += (1.0 - v.squashY) * Math.min(1, dt * 12);
+        });
+      }
+
+      for (let i = GameState.particles.length - 1; i >= 0; i--) {
+        const pt = GameState.particles[i];
+        pt.x += pt.vx * dt; pt.y += pt.vy * dt;
+        if (pt.vrot) pt.rot += pt.vrot * dt;
+        pt.life -= dt;
+        if (pt.life <= 0) GameState.particles.splice(i, 1);
+      }
+
+      renderScene2D(t);
+    }
+
+    // =========================================================================
+    // 11. BOOTSTRAP & ALL MENU / PAUSE / SETTINGS / CREDITS BINDINGS
+    // =========================================================================
+
+    function openPauseModal() {
+      if (GameState.screen !== 'game') return;
+      GameState.paused = true;
+      document.getElementById('pause-modal').classList.add('open');
+    }
+
+    function bindAllButtons() {
+      // Intro & Main Menu
+      document.getElementById('btn-skip-intro').onclick = () => { SoundFX.init(); enterMainMenu(); };
+      document.getElementById('btn-menu-start').onclick = () => { SoundFX.init(); loadLevel(GameState.unlockedMax); };
+      document.getElementById('btn-menu-levels').onclick = () => { SoundFX.init(); openKingdomMap(); };
+      document.getElementById('btn-menu-settings').onclick = () => { SoundFX.init(); document.getElementById('settings-modal').classList.add('open'); };
+      document.getElementById('btn-menu-credits').onclick = () => { SoundFX.init(); document.getElementById('credits-modal').classList.add('open'); };
+
+      // HUD & Cutscene
+      document.getElementById('btn-pause').onclick = () => { SoundFX.init(); openPauseModal(); };
+      document.getElementById('btn-hint').onclick = () => { SoundFX.init(); useHint(); };
+      document.getElementById('btn-map').onclick = () => { SoundFX.init(); openKingdomMap(); };
+      document.getElementById('btn-confirm-wave').onclick = () => { SoundFX.init(); confirmCurrentWave(); };
+      document.getElementById('btn-cutscene-next').onclick = () => { SoundFX.init(); advanceCutsceneBeat(); };
+      document.getElementById('btn-cutscene-skip').onclick = () => {
+        SoundFX.init();
+        if (GameState.phase === 'cutscene_walk') {
+          const lvl = currentLevel(), activeChars = getActiveChars(lvl, GameState.waveIdx);
+          GameState.walkingChars.forEach(cId => {
+            const qp = getQueueStandPos(cId, activeChars, GameState.placement);
+            if (GameState.charVisuals[cId]) { GameState.charVisuals[cId].x = qp.x; GameState.charVisuals[cId].y = qp.y; GameState.charVisuals[cId].lift = 0; }
+          });
+        }
+        enterPlayingPhase();
+      };
+
+      // Pause Modal Actions
+      document.getElementById('btn-pause-resume').onclick = () => {
+        GameState.paused = false;
+        document.getElementById('pause-modal').classList.remove('open');
+      };
+      document.getElementById('btn-pause-restart').onclick = () => loadLevel(GameState.levelIdx, true);
+      document.getElementById('btn-pause-story').onclick = () => {
+        GameState.paused = false;
+        document.getElementById('pause-modal').classList.remove('open');
+        startWaveCutscene(GameState.waveIdx);
+      };
+      document.getElementById('btn-pause-settings').onclick = () => {
+        document.getElementById('pause-modal').classList.remove('open');
+        document.getElementById('settings-modal').classList.add('open');
+      };
+      document.getElementById('btn-pause-menu').onclick = () => enterMainMenu();
+
+      // Map, Settings, Credits, Victory Modals
+      document.getElementById('btn-close-map').onclick = () => document.getElementById('map-modal').classList.remove('open');
+      document.getElementById('btn-close-credits').onclick = () => document.getElementById('credits-modal').classList.remove('open');
+
+      const bgmInput = document.getElementById('set-bgm-vol');
+      const sfxInput = document.getElementById('set-sfx-vol');
+      const speedSel = document.getElementById('set-anim-speed');
+      bgmInput.value = Math.round(SoundFX.bgmVol * 100);
+      sfxInput.value = Math.round(SoundFX.sfxVol * 100);
+      bgmInput.oninput = () => { SoundFX.bgmVol = Number(bgmInput.value) / 100; };
+      sfxInput.oninput = () => { SoundFX.sfxVol = Number(sfxInput.value) / 100; };
+      speedSel.onchange = () => { GameState.animSpeed = Number(speedSel.value); };
+
+      document.getElementById('btn-reset-save').onclick = () => {
+        GameState.unlockedMax = 0; GameState.completed = {};
+        writeSave();
+        showToast('🗑️ ล้างข้อมูลความคืบหน้าเรียบร้อย');
+      };
+      document.getElementById('btn-close-settings').onclick = () => {
+        writeSave();
+        document.getElementById('settings-modal').classList.remove('open');
+        if (GameState.screen === 'game' && GameState.paused) {
+          document.getElementById('pause-modal').classList.add('open');
+        }
+      };
+
+      document.getElementById('btn-replay-level').onclick = () => loadLevel(GameState.levelIdx);
+      document.getElementById('btn-next-level').onclick = () => loadLevel(GameState.levelIdx < LEVELS.length - 1 ? GameState.levelIdx + 1 : 0);
+
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && GameState.screen === 'game') {
+          if (GameState.paused) {
+            GameState.paused = false;
+            document.getElementById('pause-modal').classList.remove('open');
+            document.getElementById('settings-modal').classList.remove('open');
+          } else {
+            openPauseModal();
+          }
+        }
+      });
+    }
+
+    loadSave();
+    resizeCanvas();
+    window.addEventListener('resize', resizeCanvas);
+    bindAllButtons();
+    startIntroSequence();
+    requestAnimationFrame(tick);
+  })();
+  </script>
+</body>
+</html>
